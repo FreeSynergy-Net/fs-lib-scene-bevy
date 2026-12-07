@@ -1,4 +1,4 @@
-//! The waiting rules of the engine's door, without an engine.
+//! Pattern: Specification – the waiting rules of the engine's door, checked without an engine.
 
 use std::sync::mpsc;
 use std::time::Duration;

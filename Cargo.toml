@@ -36,8 +36,8 @@ bevy = { version = "=0.20.1", default-features = false, features = [
 ] }
 
 # The scene contract (S1), used as it is. Pinned to the head of the open branch; before landing: the landed commit or the released version.
-fs-kernel-scene-frame = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "b4f7333e308bab04787112a84585fd9c67c71b56" }
-fs-interfaces = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "b4f7333e308bab04787112a84585fd9c67c71b56" }
+fs-kernel-scene-frame = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "b4f7333e308bab04787112a84585fd9c67c71b56", version = "0.5.3" }
+fs-interfaces = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "b4f7333e308bab04787112a84585fd9c67c71b56", version = "0.5.3" }
 # cpu-shared: an operating system shared-memory block (memfd on Linux, a file mapping on Windows).
 memmap2 = "0.9"
 rustix = { version = "1.1", features = ["fs"] }
