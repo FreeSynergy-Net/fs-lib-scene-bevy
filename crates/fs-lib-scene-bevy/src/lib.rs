@@ -5,9 +5,13 @@
 //! [`BevyEngine`] is the engine side of the contract `scene-frame` (`FrameSource`). It draws with Bevy, without a window, on a
 //! thread of its own, and hands each picture over by the transport `cpu-shared` (see [`CPU_SHARED`]).
 //!
+//! The raw input of a tick moves the cameras that are controlled by it (`scene.camera.control`; the engine's default camera
+//! orbits the origin).
+//!
 //! Not here yet: the scene itself (contract `scene-stage`: until then the engine draws an empty scene seen by its default camera),
-//! raw input (the `input` of a tick is ignored), transports that share GPU memory.
+//! picking, transports that share GPU memory.
 
+mod control;
 mod core;
 mod engine;
 mod export;

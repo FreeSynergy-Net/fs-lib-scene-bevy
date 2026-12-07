@@ -14,7 +14,9 @@ use bevy::render::settings::{Backends, WgpuSettings};
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
 use bevy::time::TimeUpdateStrategy;
 use bevy::window::ExitCondition;
-use fs_kernel_scene_frame::FrameError;
+use fs_kernel_scene_frame::{FrameError, SceneInput};
+
+use crate::control::{self, Controlled};
 
 /// Longest side served, in pixels, even if the device could do more.
 const MAX_SIDE: u32 = 16_384;
@@ -50,15 +52,28 @@ impl Headless {
         );
         app.finish();
         app.cleanup();
-        app.world_mut().spawn((
+        // The default camera is nobody's data, so the person may turn it.
+        let eye = Vec3::new(0.0, 2.0, 6.0);
+        let orbit = control::controls()
+            .get(control::ORBIT)
+            .map(|way| Controlled(way.take(eye, Vec3::ZERO)));
+        let mut camera = app.world_mut().spawn((
             Camera3d::default(),
-            Transform::from_xyz(0.0, 2.0, 6.0).looking_at(Vec3::ZERO, Vec3::Y),
+            Transform::from_translation(eye).looking_at(Vec3::ZERO, Vec3::Y),
         ));
+        if let Some(orbit) = orbit {
+            camera.insert(orbit);
+        }
         Self { app, target: None }
     }
 
     pub(crate) fn world_mut(&mut self) -> &mut World {
         self.app.world_mut()
+    }
+
+    /// Hand the raw input of a tick to the controlled cameras.
+    pub(crate) fn input(&mut self, input: &[SceneInput]) {
+        control::drive(self.app.world_mut(), input);
     }
 
     pub(crate) fn max_side(&self) -> u32 {

@@ -4,6 +4,8 @@ Versions follow ADR 0064 (0.N.x: appending = x, a break = N). No tag is set by t
 
 ## 0.1.0 (unreleased)
 
+- Camera control from the raw input of a tick: `orbit` (drag turns, wheel zooms) and `none`, one object each; the engine's default camera orbits. Written with AI help (Claude Sonnet 5.5, worker).
+- Auf Deutsch: Kamerasteuerung aus der rohen Eingabe: `orbit` (ziehen dreht, Rad zoomt) und `none`, je ein Objekt; die Standardkamera kreist. Mit KI-Hilfe geschrieben (Claude Sonnet 5.5, worker).
 - The frame of the wrapper: crate `fs-lib-scene-bevy`, `bevy =0.20.1` with an explicit feature list, the wrapper gates, the register `umgehungen.toml`.
 - `BevyEngine`: the frame source of the contract `scene-frame` with the exporting half of the transport `cpu-shared` (shared memory on Linux and Windows). No scene input yet.
 - The shared-memory block of `cpu-shared` is no longer a copy here: it is the crate `fs-scene-transport-shm`. Written with AI help (Claude Sonnet 5.5).

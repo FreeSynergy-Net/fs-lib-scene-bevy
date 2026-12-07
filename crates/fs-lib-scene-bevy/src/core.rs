@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use fs_interfaces::object::Registry;
 use fs_kernel_scene_frame::{
-    BufferIndex, FrameError, FrameReady, FrameSpec, FrameTransport, PixelFormat, SwapSet,
+    BufferIndex, FrameError, FrameReady, FrameSpec, FrameTransport, PixelFormat, SwapSet, Tick,
     TransportOffer, pick_transport,
 };
 
@@ -86,12 +86,11 @@ impl Core {
         })
     }
 
-    pub(crate) fn frame(
-        &mut self,
-        delta: Duration,
-        limit: Duration,
-    ) -> Result<FrameReady, FrameError> {
+    pub(crate) fn frame(&mut self, tick: &Tick, limit: Duration) -> Result<FrameReady, FrameError> {
         let deadline = Instant::now() + limit;
+        let delta = tick.delta;
+        // Before the buffer is chosen: input is taken even when no picture can be drawn.
+        self.engine.input(&tick.input);
         let stream = self.stream.as_mut().ok_or(FrameError::NotOpen)?;
         let buffer = stream.ledger.free().ok_or(FrameError::NoFreeBuffer)?;
         stream
