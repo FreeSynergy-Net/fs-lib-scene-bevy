@@ -72,10 +72,10 @@ impl FrameSource for BevyEngine {
         } else {
             FRAME_LIMIT
         };
-        let delta = tick.delta;
+        let tick = tick.clone();
         let answer = self
             .mail
-            .ask(Some(limit), move |core| core.frame(delta, limit));
+            .ask(Some(limit), move |core| core.frame(&tick, limit));
         if answer.is_err() {
             // The engine may still finish that picture; nobody will ever release it, so the stream ends here.
             self.close();
