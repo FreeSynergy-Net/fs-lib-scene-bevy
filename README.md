@@ -14,7 +14,7 @@ No menus, no text, no window of its own (the GUI draws those), no game rules, no
 
 ## For developers
 
-- `BevyEngine` is the `FrameSource` of the contract `scene-frame` (fs-kernel-interfaces): Bevy on its own thread, `frame()` bounded by 250 ms (5 s for the first after `open`). Transports are objects in a registry; today only `cpu-shared` (its ticket is described in `src/export/cpu_shared.rs`).
+- `BevyEngine` is the `FrameSource` of the contract `scene-frame` (fs-kernel-interfaces): Bevy on its own thread, `frame()` bounded by 250 ms (5 s for the first after `open`). Transports are objects in a registry; today only `cpu-shared` (its ticket and shared block are the crate `fs-scene-transport-shm`, used by both halves).
 - Tests need a graphics device or a software one (lavapipe). `FS_SCENE_PICTURE=<path>` keeps the proof picture as PNG.
 - Workspace crate: `fs-lib-scene-bevy`. Engine: `bevy =0.20.1`, default features off; the list is in `Cargo.toml`.
 - Gates: only this crate names `bevy*`, and `cargo tree` has no `bevy_winit`, `bevy_ui`, `bevy_egui` (both in `crates/fs-lib-scene-bevy/tests/gates.rs`); no toolkit word in contracts and data (`neutral: block` in `.github/workflows/check.yml`). Licences and sources are checked by cargo-deny in the same workflow.

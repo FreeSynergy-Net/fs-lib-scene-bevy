@@ -35,12 +35,10 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "png",
 ] }
 
-# The scene contract (S1), used as it is. Pinned to the head of the open branch; before landing: the landed commit or the released version.
-fs-kernel-scene-frame = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "b4f7333e308bab04787112a84585fd9c67c71b56", version = "0.5.3" }
-fs-interfaces = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "b4f7333e308bab04787112a84585fd9c67c71b56", version = "0.5.3" }
-# cpu-shared: an operating system shared-memory block (memfd on Linux, a file mapping on Windows).
-memmap2 = "0.9"
-rustix = { version = "1.1", features = ["fs"] }
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Memory"] }
+# The scene contract (S1), used as it is. Pinned to the head of the open branch; before landing: the released version of registry `freesynergy`.
+fs-kernel-scene-frame = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "721a40e037820014d4098e782b2aa5e2a3b4f3ae", version = "0.5.4" }
+fs-interfaces = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "721a40e037820014d4098e782b2aa5e2a3b4f3ae", version = "0.5.4" }
+# cpu-shared: the ticket names and the shared-memory block, one crate for both halves. Pinned to the open branch; before landing: as above.
+fs-scene-transport-shm = { git = "https://github.com/FreeSynergy-Net/fs-scene-transport-shm", rev = "2eab2f62568ebf7391d1f902796f994a031e1269", version = "0.1.0" }
 # Tests only: the proof picture as PNG.
 image = { version = "0.25", default-features = false, features = ["png"] }

@@ -13,7 +13,8 @@ use fs_kernel_scene_frame::{
 };
 
 use crate::furnish::Furnish;
-use crate::shm::Block;
+use fs_scene_transport_shm::{Handle, View};
+
 use crate::{BevyEngine, CPU_SHARED, FIELD_SIZE, FIELD_STRIDE};
 
 const WIDTH: u32 = 1280;
@@ -52,7 +53,7 @@ impl Furnish for Cube {
 #[derive(Default)]
 struct SharedSink {
     fake: FakeSink,
-    blocks: Vec<Block>,
+    blocks: Vec<View>,
 }
 
 impl FrameSink for SharedSink {
@@ -70,7 +71,9 @@ impl FrameSink for SharedSink {
                     Some(u64::from(set.spec.size.width) * 4)
                 );
                 let size = usize::try_from(ticket.field(FIELD_SIZE).expect("size")).expect("fits");
-                Block::adopt(ticket.handles[0].0, size).expect("the block maps")
+                // SAFETY: the ticket moved ownership of this handle here, and it is taken once.
+                let handle = unsafe { Handle::adopt(ticket.handles[0].0) }.expect("a handle");
+                View::open(handle, size).expect("the block maps")
             })
             .collect();
         set.transport = TransportId::new("fake-memory");
@@ -90,7 +93,7 @@ impl FrameSink for SharedSink {
 impl SharedSink {
     fn shown_bytes(&self) -> Vec<u8> {
         let shown = self.fake.shown().expect("a picture is shown");
-        self.blocks[usize::from(shown.buffer.0)].bytes()
+        self.blocks[usize::from(shown.buffer.0)].bytes().to_vec()
     }
 }
 

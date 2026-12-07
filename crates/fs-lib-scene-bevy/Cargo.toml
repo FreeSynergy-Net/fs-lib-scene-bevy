@@ -12,13 +12,7 @@ publish.workspace = true
 bevy.workspace = true
 fs-kernel-scene-frame.workspace = true
 fs-interfaces.workspace = true
-
-[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
-memmap2.workspace = true
-rustix.workspace = true
-
-[target.'cfg(windows)'.dependencies]
-windows-sys.workspace = true
+fs-scene-transport-shm.workspace = true
 
 [dev-dependencies]
 image.workspace = true

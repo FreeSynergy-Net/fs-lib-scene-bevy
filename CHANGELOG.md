@@ -6,5 +6,7 @@ Versions follow ADR 0064 (0.N.x: appending = x, a break = N). No tag is set by t
 
 - The frame of the wrapper: crate `fs-lib-scene-bevy`, `bevy =0.20.1` with an explicit feature list, the wrapper gates, the register `umgehungen.toml`.
 - `BevyEngine`: the frame source of the contract `scene-frame` with the exporting half of the transport `cpu-shared` (shared memory on Linux and Windows). No scene input yet.
+- The shared-memory block of `cpu-shared` is no longer a copy here: it is the crate `fs-scene-transport-shm`. Written with AI help (Claude Sonnet 5.5).
+- Auf Deutsch: Der gemeinsame Speicher von `cpu-shared` ist keine eigene Kopie mehr, sondern die crate `fs-scene-transport-shm`. Mit KI-Hilfe geschrieben (Claude Sonnet 5.5).
 - Auf Deutsch: Das Gerüst des wrapper: crate `fs-lib-scene-bevy`, `bevy =0.20.1` mit fester Feature-Liste, die gates, das Register `umgehungen.toml`.
 - Auf Deutsch: `BevyEngine` liefert Bilder nach dem Vertrag `scene-frame`, Übergabe `cpu-shared` (gemeinsamer Speicher unter Linux und Windows). Noch keine Szene als Eingabe.

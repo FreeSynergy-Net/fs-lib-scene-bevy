@@ -15,7 +15,6 @@ mod furnish;
 mod headless;
 mod ledger;
 mod mailbox;
-mod shm;
 
 #[cfg(test)]
 mod mailbox_tests;
@@ -23,4 +22,4 @@ mod mailbox_tests;
 mod picture_tests;
 
 pub use engine::BevyEngine;
-pub use export::cpu_shared::{CPU_SHARED, FIELD_SIZE, FIELD_STRIDE};
+pub use fs_scene_transport_shm::{CPU_SHARED, FIELD_SIZE, FIELD_STRIDE};

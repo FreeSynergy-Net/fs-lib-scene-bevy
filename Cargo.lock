@@ -1813,20 +1813,26 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "fs-interfaces"
-version = "0.5.3"
-source = "git+https://github.com/FreeSynergy-Net/fs-kernel-interfaces?rev=b4f7333e308bab04787112a84585fd9c67c71b56#b4f7333e308bab04787112a84585fd9c67c71b56"
+version = "0.5.4"
+source = "git+https://github.com/FreeSynergy-Net/fs-kernel-interfaces?rev=721a40e037820014d4098e782b2aa5e2a3b4f3ae#721a40e037820014d4098e782b2aa5e2a3b4f3ae"
 dependencies = [
  "capnp",
+ "fs-kernel-registry",
  "fs-types",
  "semver",
 ]
 
 [[package]]
+name = "fs-kernel-registry"
+version = "0.5.4"
+source = "git+https://github.com/FreeSynergy-Net/fs-kernel-interfaces?rev=721a40e037820014d4098e782b2aa5e2a3b4f3ae#721a40e037820014d4098e782b2aa5e2a3b4f3ae"
+
+[[package]]
 name = "fs-kernel-scene-frame"
-version = "0.5.3"
-source = "git+https://github.com/FreeSynergy-Net/fs-kernel-interfaces?rev=b4f7333e308bab04787112a84585fd9c67c71b56#b4f7333e308bab04787112a84585fd9c67c71b56"
+version = "0.5.4"
+source = "git+https://github.com/FreeSynergy-Net/fs-kernel-interfaces?rev=721a40e037820014d4098e782b2aa5e2a3b4f3ae#721a40e037820014d4098e782b2aa5e2a3b4f3ae"
 dependencies = [
- "fs-interfaces",
+ "fs-kernel-registry",
 ]
 
 [[package]]
@@ -1836,7 +1842,15 @@ dependencies = [
  "bevy",
  "fs-interfaces",
  "fs-kernel-scene-frame",
+ "fs-scene-transport-shm",
  "image",
+]
+
+[[package]]
+name = "fs-scene-transport-shm"
+version = "0.1.0"
+source = "git+https://github.com/FreeSynergy-Net/fs-scene-transport-shm?rev=2eab2f62568ebf7391d1f902796f994a031e1269#2eab2f62568ebf7391d1f902796f994a031e1269"
+dependencies = [
  "memmap2",
  "rustix",
  "windows-sys 0.61.2",
