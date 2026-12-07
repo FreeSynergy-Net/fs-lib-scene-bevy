@@ -25,5 +25,5 @@ mod mailbox_tests;
 #[cfg(test)]
 mod picture_tests;
 
-pub use engine::BevyEngine;
+pub use engine::{BevyEngine, Waiting};
 pub use fs_scene_transport_shm::{CPU_SHARED, FIELD_SIZE, FIELD_STRIDE};

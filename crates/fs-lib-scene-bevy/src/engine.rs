@@ -10,18 +10,34 @@ use crate::core::Core;
 use crate::furnish::{Bare, Furnish};
 use crate::mailbox::Mailbox;
 
-/// Longest wait for a picture.
-const FRAME_LIMIT: Duration = Duration::from_millis(250);
-/// Longest wait for the first picture after `open` (pipelines may still compile).
-const FIRST_FRAME_LIMIT: Duration = Duration::from_secs(5);
+/// Pattern: Value Object – how long `frame` waits for a picture before it reports the loss.
+///
+/// The default suits a graphics card. A host on a slow device (a software rasteriser) may wait longer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Waiting {
+    /// Longest wait for a picture.
+    pub frame: Duration,
+    /// Longest wait for the first picture after `open` (pipelines may still compile).
+    pub first_frame: Duration,
+}
+
+impl Default for Waiting {
+    fn default() -> Self {
+        Self {
+            frame: Duration::from_millis(250),
+            first_frame: Duration::from_secs(5),
+        }
+    }
+}
 
 /// Pattern: Proxy – Bevy behind [`FrameSource`], headless, on its own thread.
 ///
-/// `new` and `open` may take seconds and are not bounded. `frame` is bounded by 250 ms, by 5 s for the first one after `open`;
-/// after a timeout the stream is closed and the host may open again.
+/// `new` and `open` may take seconds and are not bounded. `frame` is bounded by [`Waiting`] (default: 250 ms, 5 s for the first
+/// one after `open`); after a timeout the stream is closed and the host may open again.
 pub struct BevyEngine {
     mail: Mailbox<Core>,
     offers: Vec<TransportOffer>,
+    waiting: Waiting,
     fresh: bool,
 }
 
@@ -35,6 +51,13 @@ impl BevyEngine {
         Self::start(graphics, Box::new(Bare))
     }
 
+    /// Wait for pictures as long as `waiting` says, instead of the default.
+    #[must_use]
+    pub fn with_waiting(mut self, waiting: Waiting) -> Self {
+        self.waiting = waiting;
+        self
+    }
+
     /// `new` with something put into the world before the first picture.
     pub(crate) fn start(graphics: &str, content: Box<dyn Furnish>) -> Result<Self, FrameError> {
         let graphics = graphics.to_owned();
@@ -43,6 +66,7 @@ impl BevyEngine {
         Ok(Self {
             mail,
             offers,
+            waiting: Waiting::default(),
             fresh: false,
         })
     }
@@ -68,9 +92,9 @@ impl FrameSource for BevyEngine {
 
     fn frame(&mut self, tick: &Tick) -> Result<FrameReady, FrameError> {
         let limit = if self.fresh {
-            FIRST_FRAME_LIMIT
+            self.waiting.first_frame
         } else {
-            FRAME_LIMIT
+            self.waiting.frame
         };
         let tick = tick.clone();
         let answer = self

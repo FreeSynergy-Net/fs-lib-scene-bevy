@@ -2,10 +2,14 @@
 //!
 //! `FakeSink` keeps the order of the buffers; it can only name its own transport, so the set is handed to it under that name
 //! after the shared blocks were taken from the tickets. Set `FS_SCENE_PICTURE` to a path to keep the picture as PNG.
+//!
+//! The graphics device and the slowest `frame()` are written past the test capture, so every run shows them.
 
-use std::time::Duration;
+use std::io::Write;
+use std::time::{Duration, Instant};
 
 use bevy::prelude::*;
+use bevy::render::renderer::RenderAdapterInfo;
 use fs_kernel_scene_frame::fake::FakeSink;
 use fs_kernel_scene_frame::{
     BufferIndex, FrameError, FrameReady, FrameSink, FrameSize, FrameSource, FrameSpec, PixelFormat,
@@ -15,17 +19,53 @@ use fs_kernel_scene_frame::{
 use crate::furnish::Furnish;
 use fs_scene_transport_shm::{Handle, View};
 
-use crate::{BevyEngine, CPU_SHARED, FIELD_SIZE, FIELD_STRIDE};
+use crate::{BevyEngine, CPU_SHARED, FIELD_SIZE, FIELD_STRIDE, Waiting};
 
 const WIDTH: u32 = 1280;
 const HEIGHT: u32 = 720;
 /// Pictures measured for the printed time.
 const TIMED: u32 = 30;
 
+/// How long the test waits for a picture. The Windows runner has no graphics card: its software rasteriser needs more than
+/// the default for one picture of this size. Everywhere else the default is part of what is tested.
+fn patience() -> Waiting {
+    if cfg!(windows) {
+        Waiting {
+            frame: Duration::from_secs(10),
+            first_frame: Duration::from_secs(30),
+        }
+    } else {
+        Waiting::default()
+    }
+}
+
+/// Past the capture of the test harness, which hides the output of a passing test.
+fn report(line: &str) {
+    let _ = writeln!(std::io::stderr(), "scene picture: {line}");
+}
+
+/// One picture from the engine to the sink; returns how long `frame` took.
+fn step(engine: &mut BevyEngine, sink: &mut SharedSink, tick: &Tick) -> Duration {
+    let started = Instant::now();
+    let ready = engine.frame(tick);
+    let took = started.elapsed();
+    let ready = ready.unwrap_or_else(|e| panic!("frame after {took:?}: {e:?}"));
+    if let Some(old) = sink.show(ready).expect("show") {
+        engine.release(old);
+    }
+    took
+}
+
 struct Cube;
 
 impl Furnish for Cube {
     fn furnish(&self, world: &mut World) {
+        if let Some(device) = world.get_resource::<RenderAdapterInfo>() {
+            report(&format!(
+                "device {} ({:?}, {:?})",
+                device.name, device.device_type, device.backend
+            ));
+        }
         let mesh = world
             .resource_mut::<Assets<Mesh>>()
             .into_inner()
@@ -104,7 +144,9 @@ fn pixel(picture: &[u8], x: u32, y: u32) -> [u8; 4] {
 
 #[test]
 fn a_cube_arrives_through_the_fake_sink() {
-    let mut engine = BevyEngine::start("", Box::new(Cube)).expect("the engine starts");
+    let mut engine = BevyEngine::start("", Box::new(Cube))
+        .expect("the engine starts")
+        .with_waiting(patience());
     let mut sink = SharedSink::default();
     let spec = FrameSpec {
         size: FrameSize {
@@ -123,27 +165,26 @@ fn a_cube_arrives_through_the_fake_sink() {
         input: Vec::new(),
     };
     // Shaders load in the background, so the first pictures may still be empty.
+    let mut slowest = Duration::ZERO;
     for _ in 0..200 {
-        let ready = engine.frame(&tick).expect("frame");
-        if let Some(old) = sink.show(ready).expect("show") {
-            engine.release(old);
-        }
+        slowest = slowest.max(step(&mut engine, &mut sink, &tick));
         let seen = sink.shown_bytes();
         if pixel(&seen, WIDTH / 2, HEIGHT / 2) != pixel(&seen, 0, 0) {
             break;
         }
     }
-    let started = std::time::Instant::now();
+    report(&format!(
+        "slowest frame() until the cube shows: {slowest:?}"
+    ));
+    let started = Instant::now();
+    let mut slowest = Duration::ZERO;
     for _ in 0..TIMED {
-        let ready = engine.frame(&tick).expect("frame");
-        if let Some(old) = sink.show(ready).expect("show") {
-            engine.release(old);
-        }
+        slowest = slowest.max(step(&mut engine, &mut sink, &tick));
     }
-    println!(
-        "{WIDTH}x{HEIGHT}: {:?} per frame()",
+    report(&format!(
+        "{WIDTH}x{HEIGHT}: {:?} per frame(), slowest {slowest:?}",
         started.elapsed() / TIMED
-    );
+    ));
     let picture = sink.shown_bytes();
     let middle = pixel(&picture, WIDTH / 2, HEIGHT / 2);
     assert_ne!(middle, pixel(&picture, 0, 0), "no cube in the middle");

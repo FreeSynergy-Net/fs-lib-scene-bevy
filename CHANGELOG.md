@@ -4,6 +4,8 @@ Versions follow ADR 0064 (0.N.x: appending = x, a break = N). No tag is set by t
 
 ## 0.1.0 (unreleased)
 
+- How long `frame` waits is the caller's choice (`Waiting`, `BevyEngine::with_waiting`); the default stays 250 ms, 5 s for the first picture. Written with AI help (Claude Sonnet 5.5, worker).
+- Auf Deutsch: Wie lange `frame` wartet, bestimmt der Aufrufer (`Waiting`, `BevyEngine::with_waiting`); Vorgabe bleibt 250 ms, 5 s für das erste Bild. Mit KI-Hilfe geschrieben (Claude Sonnet 5.5, worker).
 - Camera control from the raw input of a tick: `orbit` (drag turns, wheel zooms) and `none`, one object each; the engine's default camera orbits. Written with AI help (Claude Sonnet 5.5, worker).
 - Auf Deutsch: Kamerasteuerung aus der rohen Eingabe: `orbit` (ziehen dreht, Rad zoomt) und `none`, je ein Objekt; die Standardkamera kreist. Mit KI-Hilfe geschrieben (Claude Sonnet 5.5, worker).
 - The frame of the wrapper: crate `fs-lib-scene-bevy`, `bevy =0.20.1` with an explicit feature list, the wrapper gates, the register `umgehungen.toml`.
