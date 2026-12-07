@@ -1,0 +1,16 @@
+# fmt, clippy (pedantic) and tests on windows-2022 on every push.
+name: windows
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      cache: { type: boolean, default: true, description: "Rust cache on; false = cold run (the evidence for a tag)" }
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    uses: FreeSynergy-Net/fs-tool-release/.github/workflows/_windows-check.yml@096512a87893327a9555f7a17b321281b23f35f1
+    with:
+      cache: ${{ github.event_name != 'workflow_dispatch' || inputs.cache }}

@@ -1,0 +1,14 @@
+# Runs fmt, clippy (pedantic), tests (the wrapper gates are tests), the coding rules and the licence gate (cargo-deny) on every push.
+name: check
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: FreeSynergy-Net/fs-tool-release/.github/workflows/check.yml@096512a87893327a9555f7a17b321281b23f35f1
+    with:
+      neutral: block # wrapper gate 3: no toolkit word in schema, forms or block files

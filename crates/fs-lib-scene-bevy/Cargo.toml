@@ -1,0 +1,12 @@
+[package]
+name = "fs-lib-scene-bevy"
+description = "The one FreeSynergy crate that names the Bevy engine: Bevy behind our scene contracts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+bevy.workspace = true

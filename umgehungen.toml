@@ -1,0 +1,7 @@
+# Register of workarounds for foreign bugs (workflow upstream-update, step umgehungen-abgleichen). No workaround yet.
+# One `[[umgehung]]` per entry: id, ort, grund, upstream_issue, upstream_commit, weg_sobald, eingetragen, status.
+
+[bibliothek]
+name = "bevy"
+upstream = "https://github.com/bevyengine/bevy"
+pin = "=0.20.1"

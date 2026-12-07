@@ -1,0 +1,36 @@
+[workspace]
+resolver = "2"
+members = ["crates/fs-lib-scene-bevy"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.97.1"
+repository = "https://github.com/FreeSynergy-Net/fs-lib-scene-bevy"
+publish = ["freesynergy"]
+
+[workspace.dependencies]
+# Foreign engine, used unchanged: no fork, no patch (workflow wrapper-einbindung). Cargo.lock is committed.
+# The feature list is the one proven by probe scene-frame-cpu. Anything more is a new optional feature of the wrapper with its reason here.
+# zstd_rust: bevy_image does not compile without a zstd backend (pulled in by tonemapping_luts). Never: bevy_ui, bevy_winit, bevy_egui.
+bevy = { version = "=0.20.1", default-features = false, features = [
+    "std",
+    "multi_threaded",
+    "async_executor",
+    "bevy_asset",
+    "bevy_render",
+    "bevy_core_pipeline",
+    "bevy_pbr",
+    "bevy_light",
+    "bevy_camera",
+    "bevy_color",
+    "bevy_image",
+    "bevy_mesh",
+    "bevy_shader",
+    "bevy_window",
+    "bevy_post_process",
+    "tonemapping_luts",
+    "zstd_rust",
+    "png",
+] }

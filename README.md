@@ -1,2 +1,28 @@
-# fs-lib-scene-bevy
-Bevy engine adapter for FreeSynergy scene frames
+# FreeSynergy scene engine — 3D behind our own door
+
+**A building block that lets FreeSynergy programs draw 3D with the Bevy engine without knowing Bevy.**
+
+This library is the only place in FreeSynergy that names [Bevy](https://bevyengine.org). Everything else talks to our own scene contracts, so a new Bevy release is handled here and nowhere else. Bevy is used unchanged: no fork, no patch.
+
+## What it can do today
+
+Nothing yet. This is the frame: the pinned engine and the checks that keep the boundary. The adapter that draws pictures comes next.
+
+## What it will not do
+
+No menus, no text, no window of its own (the GUI draws those), no game rules, no storage.
+
+## For developers
+
+- Workspace crate: `fs-lib-scene-bevy`. Engine: `bevy =0.20.1`, default features off; the list is in `Cargo.toml`.
+- Gates: only this crate names `bevy*`, and `cargo tree` has no `bevy_winit`, `bevy_ui`, `bevy_egui` (both in `crates/fs-lib-scene-bevy/tests/gates.rs`); no toolkit word in contracts and data (`neutral: block` in `.github/workflows/check.yml`). Licences and sources are checked by cargo-deny in the same workflow.
+- `Cargo.lock` is committed. Bevy is followed release by release.
+- Workarounds for upstream bugs are listed in `umgehungen.toml`.
+
+## Part of FreeSynergy
+
+FreeSynergy is a family of programs that are free for everyone, forever, and that keep your data yours. Documentation and manifesto: [fs-documentation](https://github.com/FreeSynergy-Net/fs-documentation).
+
+This repository is written with the help of AI (Claude by Anthropic).
+
+Licence: MIT OR Apache-2.0.
