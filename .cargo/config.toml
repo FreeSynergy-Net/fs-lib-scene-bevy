@@ -1,0 +1,3 @@
+# The registry of our crates (fs-tool-release docs/crate-index.md): the one index string, the same everywhere.
+[registries.freesynergy]
+index = "https://github.com/FreeSynergy-Net/fs-crates"

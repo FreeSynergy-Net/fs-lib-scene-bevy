@@ -34,3 +34,13 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "zstd_rust",
     "png",
 ] }
+
+# The scene contract (S1), used as it is. Pinned to the head of the open branch; before landing: the landed commit or the released version.
+fs-kernel-scene-frame = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "b4f7333e308bab04787112a84585fd9c67c71b56" }
+fs-interfaces = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "b4f7333e308bab04787112a84585fd9c67c71b56" }
+# cpu-shared: an operating system shared-memory block (memfd on Linux, a file mapping on Windows).
+memmap2 = "0.9"
+rustix = { version = "1.1", features = ["fs"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Memory"] }
+# Tests only: the proof picture as PNG.
+image = { version = "0.25", default-features = false, features = ["png"] }
