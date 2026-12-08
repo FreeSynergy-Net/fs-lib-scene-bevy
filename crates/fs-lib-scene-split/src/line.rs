@@ -27,11 +27,18 @@ use rustix::net::{
 pub(crate) const MAX_DESCRIPTORS: usize =
     scene_capnp::MAX_BUFFERS as usize * scene_capnp::MAX_HANDLES_PER_BUFFER as usize;
 
-/// Pattern: Value Object – the descriptors the host has received and not yet handed to an `open` answer.
+/// The bytes the host takes from the engine between two calls of its own: two messages of the largest size and the small
+/// answers to `release` and `close`. More ends the line, so an engine cannot make the host queue without end.
+pub(crate) const ALLOWANCE: usize = 2 * scene_capnp::MAX_MESSAGE_WORDS as usize * 8 + 64 * 1024;
+
+/// Pattern: Value Object – what the host has received: the descriptors not yet handed to an `open` answer, and how many
+/// bytes since its last call.
 #[derive(Default)]
 pub(crate) struct Inbox {
     pub(crate) pending: bool,
     pub(crate) fds: Vec<OwnedFd>,
+    /// Set to zero by the host when it calls. NOT by writing: the RPC library writes on its own to answer the engine.
+    pub(crate) received: usize,
 }
 
 /// Descriptors the engine end attaches to the next bytes it writes.
@@ -89,6 +96,10 @@ pub(crate) fn receive(
     if any && !inbox.pending {
         inbox.fds.clear();
         return Err(broken("a descriptor while no open was pending"));
+    }
+    inbox.received = inbox.received.saturating_add(got.bytes);
+    if inbox.received > ALLOWANCE {
+        return Err(broken("the engine sends more than its answers can be"));
     }
     Ok(got.bytes)
 }
@@ -193,4 +204,71 @@ pub(crate) fn network(
     Ok(Box::new(twoparty::VatNetwork::new(
         reader, writer, side, limits,
     )))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write;
+
+    use super::*;
+
+    /// `count` descriptors beside one byte, past the limit of `send`.
+    fn send_descriptors(to: &UnixStream, count: usize) {
+        let file = std::fs::File::open("/proc/self/exe").expect("a file");
+        let many: Vec<_> = (0..count).map(|_| file.as_fd()).collect();
+        let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(64))];
+        let mut control = SendAncillaryBuffer::new(&mut space);
+        assert!(control.push(SendAncillaryMessage::ScmRights(&many)));
+        rustix::net::sendmsg(to, &[IoSlice::new(b"x")], &mut control, SendFlags::NOSIGNAL)
+            .expect("sent");
+    }
+
+    fn waiting() -> RefCell<Inbox> {
+        RefCell::new(Inbox {
+            pending: true,
+            ..Inbox::default()
+        })
+    }
+
+    /// Credentials take room in the control buffer first, so the kernel cuts a legal number of descriptors short. Fewer than
+    /// the limit arrive: only `MSG_CTRUNC` tells.
+    #[test]
+    fn a_cut_control_message_ends_the_line() {
+        let (host, engine) = UnixStream::pair().expect("a pair");
+        let mut buf = [0; 8];
+        let inbox = waiting();
+        send_descriptors(&engine, MAX_DESCRIPTORS);
+        receive(&host, &mut buf, &inbox).expect("as many as allowed");
+        assert_eq!(inbox.borrow().fds.len(), MAX_DESCRIPTORS);
+        rustix::net::sockopt::set_socket_passcred(&host, true).expect("credentials");
+        let inbox = waiting();
+        send_descriptors(&engine, MAX_DESCRIPTORS);
+        let cut = receive(&host, &mut buf, &inbox);
+        assert_eq!(cut.map_err(|e| e.kind()), Err(io::ErrorKind::InvalidData));
+        assert!(inbox.borrow().fds.is_empty());
+    }
+
+    #[test]
+    fn the_engine_has_an_allowance_between_two_calls() {
+        let (host, mut engine) = UnixStream::pair().expect("a pair");
+        let writer = std::thread::spawn(move || {
+            let bytes = vec![0; 1 << 16];
+            while engine.write_all(&bytes).is_ok() {}
+        });
+        let inbox = RefCell::new(Inbox::default());
+        let mut buf = vec![0; 1 << 16];
+        let mut taken = 0;
+        let refused = loop {
+            match receive(&host, &mut buf, &inbox) {
+                Ok(n) => taken += n,
+                Err(e) => break e,
+            }
+            assert!(taken <= ALLOWANCE, "no end to what is taken");
+        };
+        assert_eq!(refused.kind(), io::ErrorKind::InvalidData);
+        inbox.borrow_mut().received = 0;
+        receive(&host, &mut buf, &inbox).expect("a new call, a new allowance");
+        drop(host);
+        writer.join().expect("the writer ends");
+    }
 }

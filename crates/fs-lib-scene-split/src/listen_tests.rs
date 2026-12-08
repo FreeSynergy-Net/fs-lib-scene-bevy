@@ -31,7 +31,7 @@ fn a_descriptor_at_the_wrong_time_or_too_many_end_the_line() {
         send_descriptors(&engine, &vec![file.as_fd(); count]);
         let inbox = std::cell::RefCell::new(crate::line::Inbox {
             pending,
-            fds: Vec::new(),
+            ..crate::line::Inbox::default()
         });
         let got = crate::line::receive(&host, &mut [0; 8], &inbox);
         assert!(got.is_err(), "pending {pending}, {count} descriptors");

@@ -1917,9 +1917,8 @@ dependencies = [
 
 [[package]]
 name = "fs-scene-transport-shm"
-version = "0.1.0"
-source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "83a555ec448d776a03075b24b156934566836efc9ee6808c08635d66c9ff43d8"
+version = "0.2.0"
+source = "git+https://github.com/FreeSynergy-Net/fs-scene-transport-shm?rev=868876ff7de4620f91407aef6c39e8ced6c18c93#868876ff7de4620f91407aef6c39e8ced6c18c93"
 dependencies = [
  "memmap2",
  "rustix",

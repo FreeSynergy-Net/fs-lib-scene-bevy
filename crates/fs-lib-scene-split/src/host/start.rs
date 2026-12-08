@@ -84,6 +84,13 @@ impl Drop for Place {
     }
 }
 
+/// `true` if the one at the other end of `stream` is the process `child` of this user.
+fn answers_as(stream: &UnixStream, child: u32) -> io::Result<bool> {
+    let peer = rustix::net::sockopt::socket_peercred(stream.as_fd())?;
+    Ok(peer.uid == rustix::process::geteuid()
+        && u32::try_from(peer.pid.as_raw_nonzero().get()) == Ok(child))
+}
+
 /// Start `runner` and connect to it, at most `limit` long.
 pub(super) fn start(
     runtime: &Path,
@@ -114,11 +121,7 @@ pub(super) fn start(
         match UnixStream::connect(&socket) {
             Ok(stream) => {
                 // The one who answers must be the process just started.
-                let peer = rustix::net::sockopt::socket_peercred(stream.as_fd())?;
-                let child = i32::try_from(process.id()).ok();
-                if peer.uid != rustix::process::geteuid()
-                    || Some(peer.pid.as_raw_nonzero().get()) != child
-                {
+                if !answers_as(&stream, process.id())? {
                     return Err(io::Error::new(
                         io::ErrorKind::PermissionDenied,
                         "somebody else answers on the engine's socket",
@@ -133,5 +136,39 @@ pub(super) fn start(
                 std::thread::sleep(Duration::from_millis(5));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
+    use super::*;
+
+    #[test]
+    fn only_the_started_process_may_answer() {
+        // Both ends of a pair belong to this process.
+        let (end, _other) = UnixStream::pair().expect("a pair");
+        let me = std::process::id();
+        assert!(answers_as(&end, me).expect("credentials"));
+        assert!(!answers_as(&end, me + 1).expect("credentials"));
+    }
+
+    #[test]
+    fn a_runtime_directory_others_can_enter_is_refused() {
+        let dir = std::env::temp_dir().join(format!("fs-scene-private-{}", std::process::id()));
+        DirBuilder::new()
+            .mode(0o700)
+            .create(&dir)
+            .expect("a directory");
+        let mode = |bits| {
+            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(bits)).expect("mode");
+            Place::new(&dir).map(drop).map_err(|e| e.kind())
+        };
+        let private = mode(0o700);
+        let open: Vec<_> = [0o750, 0o705, 0o710, 0o701].into_iter().map(mode).collect();
+        std::fs::remove_dir(&dir).expect("left empty");
+        assert_eq!(private, Ok(()));
+        assert_eq!(open, [Err(io::ErrorKind::PermissionDenied); 4]);
     }
 }
