@@ -2,11 +2,13 @@
 //!
 //! The host offers no capability, so the engine has no question to ask. Cap'n Proto RPC would still keep an entry for every
 //! unasked `Bootstrap` or `Call` until the asker finishes it, and a hostile engine never does: its memory use would be ours.
-//! So any message that is not an answer (`Return`) or the engine's goodbye (`Abort`) ends the line.
+//! The other kinds of `Return` (cancelled, sent elsewhere, taken from elsewhere) belong to things this host never does, and
+//! the library sends some of them back whole as `Unimplemented`, as often as they come. So any message that is not an answer
+//! (`Return` with results or an exception) or the engine's goodbye (`Abort`) ends the line.
 
 use capnp::Error;
 use capnp::capability::Promise;
-use capnp_rpc::rpc_capnp::message;
+use capnp_rpc::rpc_capnp::{message, return_};
 use capnp_rpc::rpc_twoparty_capnp::Side;
 use capnp_rpc::{Connection, IncomingMessage, OutgoingMessage, VatNetwork};
 
@@ -16,7 +18,15 @@ struct Answers(Box<dyn Connection<Side>>);
 
 fn only_answers(from: &dyn IncomingMessage) -> Result<(), Error> {
     match from.get_body()?.get_as::<message::Reader<'_>>()?.which() {
-        Ok(message::Return(_) | message::Abort(_)) => Ok(()),
+        Ok(message::Return(Ok(answer)))
+            if matches!(
+                answer.which(),
+                Ok(return_::Results(_) | return_::Exception(_))
+            ) =>
+        {
+            Ok(())
+        }
+        Ok(message::Abort(_)) => Ok(()),
         _ => Err(Error::failed(
             "the engine sent something that is no answer".to_owned(),
         )),
