@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use fs_interfaces::module::Value;
+use fs_interfaces::module::{Refusal, Value};
 use fs_interfaces::object::Node;
 use fs_kernel_scene_frame::{FrameSize, FrameSource, FrameSpec, PixelFormat, SceneInput, Tick};
 use fs_kernel_scene_stage::{Anchor, SceneChange, Signal, Stage};
@@ -224,24 +224,69 @@ fn degenerate_numbers_are_invalid() {
         rows.push((format!("{path} {text}"), node(kind, "n", &[(path, text)])));
     }
 
+    // One node too large, or many above a light that add up.
+    let sized = |s: &str| format!("0 0 0 0 0 0 1 {s} {s} {s}");
+    let sun = |place: &str| {
+        let values = [("scene.light.type", "directional"), ("scene.place", place)];
+        node("scene.light", "l", &values)
+    };
+    let under_groups = |count: usize, s: &str, mut inner: Node| {
+        for n in 0..count {
+            let values = [("scene.place", sized(s))];
+            let values = [(values[0].0, values[0].1.as_str())];
+            let mut group = node("scene.group", &format!("g{n}"), &values);
+            group.children.push(inner);
+            inner = group;
+        }
+        inner
+    };
+    rows.push(("one light at 1e30".into(), sun(&sized("1e30"))));
+    for (count, s) in [(6, "1e-4"), (5, "1e4")] {
+        let what = format!("{count} groups at {s} above a light");
+        rows.push((what, under_groups(count, s, sun(&sized("1")))));
+    }
+
     let mut engine = started();
     let mut wrong = Vec::new();
     for (what, bad) in rows {
         let mut tree = team(&["a"]);
         tree.children.push(bad);
-        match engine.show(&tree) {
-            Err(refusal) if refusal.kind == "invalid" => {}
-            Err(refusal) => wrong.push(format!("{what}: {refusal:?}")),
-            Ok(()) => {
-                let tick = Tick {
-                    delta: Duration::from_millis(16),
-                    input: Vec::new(),
-                };
-                let drawn = engine.frame(&tick).map(|_| "drawn");
-                wrong.push(format!("{what}: accepted, then {drawn:?}"));
-                engine = started();
-            }
-        }
+        let answer = engine.show(&tree);
+        judge(&mut engine, &mut wrong, &what, answer);
+    }
+
+    // A change is measured together with what it is put under: `g0` is the inner one of the two groups.
+    for (count, s) in [(1, "1e-4"), (2, "1e3")] {
+        let mut tree = team(&["a"]);
+        tree.children
+            .push(under_groups(count, s, node("scene.group", "inner", &[])));
+        engine.show(&tree).expect("still within the limits");
+        let answer = engine.change(&[put("inner", sun(&sized(s)))]);
+        let what = format!("put under {count} groups at {s}");
+        judge(&mut engine, &mut wrong, &what, answer);
     }
     assert_eq!(wrong, Vec::<String>::new(), "{wrong:#?}");
+}
+
+/// Anything but `invalid` is wrong; what was let through is drawn once and the engine started anew.
+#[allow(clippy::result_large_err)]
+fn judge(
+    engine: &mut BevyEngine,
+    wrong: &mut Vec<String>,
+    what: &str,
+    answer: Result<(), Refusal>,
+) {
+    match answer {
+        Err(refusal) if refusal.kind == "invalid" => {}
+        Err(refusal) => wrong.push(format!("{what}: {refusal:?}")),
+        Ok(()) => {
+            let tick = Tick {
+                delta: Duration::from_millis(16),
+                input: Vec::new(),
+            };
+            let drawn = engine.frame(&tick).map(|_| "drawn");
+            wrong.push(format!("{what}: accepted, then {drawn:?}"));
+            *engine = started();
+        }
+    }
 }

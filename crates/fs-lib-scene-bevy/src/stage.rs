@@ -3,7 +3,9 @@
 //!
 //! All or nothing: a tree is checked and built apart from what is shown, and only then swapped in.
 
+mod check;
 mod layout;
+mod span;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -17,9 +19,7 @@ use crate::field::{Field, fields};
 use crate::kind::{Spawn, kinds};
 use crate::parts::{Labelled, ObjectId, ObjectKind, SceneKind};
 use crate::read;
-
-/// Fields the walker reads itself.
-const STRUCTURAL: [&str; 3] = [field::KIND, field::OF, field::LABEL];
+use span::Span;
 
 pub(crate) struct Scene {
     kinds: Registry<dyn Spawn>,
@@ -46,7 +46,7 @@ impl Scene {
     }
 
     pub(crate) fn show(&mut self, tree: &Node, world: &mut World) -> Result<(), Refusal> {
-        self.check(tree, &mut BTreeSet::new())?;
+        self.check(tree, &mut BTreeSet::new(), Span::ONE)?;
         let holder = self.apart(tree, world)?;
         if let Some(old) = self.holder.replace(holder) {
             world.despawn(old);
@@ -79,30 +79,6 @@ impl Scene {
             .get(id)
             .copied()
             .ok_or_else(|| refuse::not_found(id))
-    }
-
-    /// The whole node, before anything is made: every kind and every scene field has someone who reads it.
-    fn check<'n>(&self, node: &'n Node, seen: &mut BTreeSet<&'n str>) -> Result<(), Refusal> {
-        let kind = self
-            .kinds
-            .get(&node.kind)
-            .ok_or_else(|| refuse::unsupported(&format!("node kind {}", node.kind)))?;
-        for value in &node.values {
-            let path = value.path.as_str();
-            let read = !path.starts_with(field::PREFIX)
-                || STRUCTURAL.contains(&path)
-                || kind.fields().contains(&path)
-                || self.fields.get(path).is_some();
-            if !read {
-                let why = format!("field {path} on {}", node.kind);
-                return Err(refuse::unsupported(&why));
-            }
-        }
-        if !node.id.is_empty() && !seen.insert(&node.id) {
-            let why = format!("identity twice: {}", node.id);
-            return Err(refuse::invalid(&why));
-        }
-        node.children.iter().try_for_each(|c| self.check(c, seen))
     }
 
     /// Build `node` under a new holder, touching nothing that is shown.
@@ -191,8 +167,6 @@ impl Scene {
     }
 
     fn put(&mut self, parent: &str, node: &Node, world: &mut World) -> Result<(), Refusal> {
-        let mut seen = BTreeSet::new();
-        self.check(node, &mut seen)?;
         let top = self.top(world);
         let existing = self.ids.get(&node.id).copied();
         let root = existing.is_some() && existing == top;
@@ -203,6 +177,9 @@ impl Scene {
         } else {
             Some(self.find(parent)?)
         };
+        let mut seen = BTreeSet::new();
+        let above = under.map_or(Span::ONE, |under| Span::of(under, world));
+        self.check(node, &mut seen, above)?;
         // What the node brings along from elsewhere moves; it must not be above the place it goes to.
         let moving: Vec<Entity> = seen
             .iter()
