@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/fs-lib-scene-bevy"]
+members = ["crates/fs-lib-scene-bevy", "crates/fs-lib-scene-split", "crates/fs-scene-runner"]
 
 [workspace.package]
 version = "0.1.0"
@@ -36,10 +36,26 @@ bevy = { version = "=0.20.1", default-features = false, features = [
 ] }
 
 # The scene contract (S1), used as it is. Released versions of registry `freesynergy`.
-fs-kernel-scene-frame = { version = "0.5.4", registry = "freesynergy" }
-fs-kernel-scene-stage = { version = "0.5.4", registry = "freesynergy" }
-fs-interfaces = { version = "0.5.4", registry = "freesynergy" }
+fs-kernel-scene-frame = { version = "0.5.5", registry = "freesynergy" }
+fs-kernel-scene-stage = { version = "0.5.5", registry = "freesynergy" }
+fs-interfaces = { version = "0.5.5", registry = "freesynergy" }
 # cpu-shared: the ticket names and the shared-memory block, one crate for both halves.
 fs-scene-transport-shm = { version = "0.1.0", registry = "freesynergy" }
 # Tests only: the proof picture as PNG.
 image = { version = "0.25", default-features = false, features = ["png"] }
+# Split mode (crate fs-lib-scene-split). Cap'n Proto RPC as everywhere; descriptor passing and peer credentials through `rustix`
+# (no unsafe `sendmsg` of our own); `async-io` makes the socket awaitable without a runtime.
+capnp = "0.27"
+capnp-rpc = "0.27"
+futures = "0.3"
+async-io = "2"
+rustix = { version = "1.1", features = ["fs", "net", "process"] }
+
+# UNTIL THE LANDING ONLY (CLAUDE.md §4b): `scene.capnp`, `refuse::too_large`/`unavailable` and `object::LinkPlan` are on
+# fs-kernel-interfaces main and in no released version yet. Remove this block and raise the versions above once they are.
+[patch.freesynergy]
+fs-interfaces = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "1acdcfad5b1762633b02d14664d67dc97718836c" }
+fs-kernel-scene-frame = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "1acdcfad5b1762633b02d14664d67dc97718836c" }
+fs-kernel-scene-stage = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "1acdcfad5b1762633b02d14664d67dc97718836c" }
+fs-kernel-registry = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "1acdcfad5b1762633b02d14664d67dc97718836c" }
+fs-kernel-formats = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "1acdcfad5b1762633b02d14664d67dc97718836c" }

@@ -4,6 +4,8 @@ Versions follow ADR 0064 (0.N.x: appending = x, a break = N). No tag is set by t
 
 ## 0.1.0 (unreleased)
 
+- Split mode: crate `fs-lib-scene-split` (the proxy that is `FrameSource` and `Stage` over a private Unix socket, the engine end, the way `process` of the link plan) and the program `fs-scene-runner`. Linux only; elsewhere starting is refused as unsupported. Written with AI help (Claude Sonnet 5.5, worker).
+- Auf Deutsch: Zwei-Prozess-Betrieb: crate `fs-lib-scene-split` (der Stellvertreter, der `FrameSource` und `Stage` über einen privaten Unix-Socket ist, die Engine-Seite, der Weg `process` des Link-Plans) und das Programm `fs-scene-runner`. Nur Linux; anderswo wird der Start als nicht unterstützt abgelehnt. Mit KI-Hilfe geschrieben (Claude Sonnet 5.5, worker).
 - `BevyEngine` is also the `Stage` of the contract `scene-stage`: groups, markers, cameras and lights from a scene tree, changes, anchors for labels drawn by the host, picking. Node kinds and fields are objects in registries; anything else is refused. Written with AI help (Claude Sonnet 5.5, worker).
 - Auf Deutsch: `BevyEngine` ist auch die `Stage` des Vertrags `scene-stage`: Gruppen, Marker, Kameras und Lichter aus einem Szenenbaum, Änderungen, Ankerpunkte für Beschriftungen (die der Host zeichnet), Anklicken. Knotenarten und Felder sind Objekte in Registries; alles andere wird abgelehnt. Mit KI-Hilfe geschrieben (Claude Sonnet 5.5, worker).
 

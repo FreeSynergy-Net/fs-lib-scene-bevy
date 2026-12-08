@@ -1,0 +1,7 @@
+//! Pattern: Adapter – the engine end: any `FrameSource` + `Stage` object served to exactly one host over one socket.
+
+mod listen;
+mod served;
+
+pub use listen::accept_host;
+pub use served::serve;

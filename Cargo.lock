@@ -1405,6 +1405,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "capnp-futures"
+version = "0.27.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3be9d2c64fef701b779960748be8c9d659bcecc6e01ecdd9e636c1d9584690cf"
+dependencies = [
+ "capnp",
+ "futures-channel",
+ "futures-util",
+]
+
+[[package]]
+name = "capnp-rpc"
+version = "0.27.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "78cc13745b71c62d9756537969000a394d559a55794e123f5fb955813d748d44"
+dependencies = [
+ "capnp",
+ "capnp-futures",
+ "futures",
+]
+
+[[package]]
 name = "cc"
 version = "1.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1813,36 +1835,41 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "fs-interfaces"
-version = "0.5.4"
-source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "751bf1133ad3e673364ff2dc5e04a32c3e8395730c95c231520ec4a7e19d2dea"
+version = "0.5.5"
+source = "git+https://github.com/FreeSynergy-Net/fs-kernel-interfaces?rev=1acdcfad5b1762633b02d14664d67dc97718836c#1acdcfad5b1762633b02d14664d67dc97718836c"
 dependencies = [
  "capnp",
+ "fs-kernel-formats",
  "fs-kernel-registry",
  "fs-types",
  "semver",
 ]
 
 [[package]]
+name = "fs-kernel-formats"
+version = "0.5.5"
+source = "git+https://github.com/FreeSynergy-Net/fs-kernel-interfaces?rev=1acdcfad5b1762633b02d14664d67dc97718836c#1acdcfad5b1762633b02d14664d67dc97718836c"
+dependencies = [
+ "fs-kernel-registry",
+]
+
+[[package]]
 name = "fs-kernel-registry"
-version = "0.5.4"
-source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "938718e308210aa71c94f1c630864c625b761629f07020b832d8b1d62f47a4c0"
+version = "0.5.5"
+source = "git+https://github.com/FreeSynergy-Net/fs-kernel-interfaces?rev=1acdcfad5b1762633b02d14664d67dc97718836c#1acdcfad5b1762633b02d14664d67dc97718836c"
 
 [[package]]
 name = "fs-kernel-scene-frame"
-version = "0.5.4"
-source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "03ba74db2ddbb76b9f0b05b7eff9c4e3c7378148935e170b0ee3e7282bb60751"
+version = "0.5.5"
+source = "git+https://github.com/FreeSynergy-Net/fs-kernel-interfaces?rev=1acdcfad5b1762633b02d14664d67dc97718836c#1acdcfad5b1762633b02d14664d67dc97718836c"
 dependencies = [
  "fs-kernel-registry",
 ]
 
 [[package]]
 name = "fs-kernel-scene-stage"
-version = "0.5.4"
-source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "2553af666c79ec33c4e512e8f637c72c4b736476a433d3cfc651d17abe3c296c"
+version = "0.5.5"
+source = "git+https://github.com/FreeSynergy-Net/fs-kernel-interfaces?rev=1acdcfad5b1762633b02d14664d67dc97718836c#1acdcfad5b1762633b02d14664d67dc97718836c"
 dependencies = [
  "fs-interfaces",
  "fs-kernel-registry",
@@ -1856,6 +1883,34 @@ dependencies = [
  "fs-interfaces",
  "fs-kernel-scene-frame",
  "fs-kernel-scene-stage",
+ "fs-scene-transport-shm",
+ "image",
+]
+
+[[package]]
+name = "fs-lib-scene-split"
+version = "0.1.0"
+dependencies = [
+ "async-io",
+ "capnp",
+ "capnp-rpc",
+ "fs-interfaces",
+ "fs-kernel-scene-frame",
+ "fs-kernel-scene-stage",
+ "fs-scene-transport-shm",
+ "futures",
+ "rustix",
+]
+
+[[package]]
+name = "fs-scene-runner"
+version = "0.1.0"
+dependencies = [
+ "fs-interfaces",
+ "fs-kernel-scene-frame",
+ "fs-kernel-scene-stage",
+ "fs-lib-scene-bevy",
+ "fs-lib-scene-split",
  "fs-scene-transport-shm",
  "image",
 ]
@@ -1893,12 +1948,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "futures"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9a31d2a3fbaaeb2af2368bbdd904aa8e812d3c04a1ee10d3171f52d556e5d0a3"
+dependencies = [
+ "futures-channel",
+ "futures-core",
+ "futures-executor",
+ "futures-io",
+ "futures-sink",
+ "futures-task",
+ "futures-util",
+]
+
+[[package]]
 name = "futures-channel"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4"
 dependencies = [
  "futures-core",
+ "futures-sink",
 ]
 
 [[package]]
@@ -1906,6 +1977,17 @@ name = "futures-core"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "92d699e522242e69e3003b94ecc1f960f3a5e015aa7c5d7486e65ad01dd94f5e"
+
+[[package]]
+name = "futures-executor"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "031b47cf1a3c6cc8bc2fc76cd437f521619387907d469316e7c0bc278f1f5432"
+dependencies = [
+ "futures-core",
+ "futures-task",
+ "futures-util",
+]
 
 [[package]]
 name = "futures-io"
@@ -1938,6 +2020,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "futures-sink"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1944426bf7d03f1d14f708785e4b33efd750b36d48a157b836b3efc15ede8e1d"
+
+[[package]]
 name = "futures-task"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1949,9 +2037,13 @@ version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc"
 dependencies = [
+ "futures-channel",
  "futures-core",
+ "futures-io",
  "futures-macro",
+ "futures-sink",
  "futures-task",
+ "memchr",
  "pin-project-lite",
  "slab",
 ]
