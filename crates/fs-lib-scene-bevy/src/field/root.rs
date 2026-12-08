@@ -42,7 +42,7 @@ impl Keyed for Surround {
 
 impl Field for Surround {
     fn apply(&self, value: &str, entity: Entity, world: &mut World) -> Result<(), Refusal> {
-        let [lux] = read::numbers(field::AMBIENT, value)?;
+        let [lux] = read::amounts(field::AMBIENT, value)?;
         world.entity_mut(entity).insert(Ambient(lux));
         Ok(())
     }

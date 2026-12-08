@@ -10,6 +10,9 @@ use super::Field;
 use crate::parts::Placed;
 use crate::read;
 
+/// The smallest scale of an axis, either way.
+const FLAT: f32 = 1e-4;
+
 /// Pattern: Strategy – where a node is.
 pub(super) struct Place;
 
@@ -23,14 +26,22 @@ impl Field for Place {
     fn apply(&self, value: &str, entity: Entity, world: &mut World) -> Result<(), Refusal> {
         let n: [f32; 10] = read::numbers(field::PLACE, value)?;
         let turn = Quat::from_xyzw(n[3], n[4], n[5], n[6]);
-        if turn.length_squared() < 1e-6 {
+        // Huge parts overflow the length; the engine cannot make a direction of such a rotation.
+        let length = turn.length_squared();
+        if !length.is_finite() || length < 1e-6 {
             let why = format!("{}: no rotation in '{value}'", field::PLACE);
+            return Err(refuse::invalid(&why));
+        }
+        let scale = Vec3::new(n[7], n[8], n[9]);
+        // A flat node has no directions: a light on it would stop the engine. Negative (mirrored) is fine.
+        if scale.abs().min_element() < FLAT {
+            let why = format!("{}: no size in '{value}'", field::PLACE);
             return Err(refuse::invalid(&why));
         }
         let place = Transform {
             translation: Vec3::new(n[0], n[1], n[2]),
             rotation: turn.normalize(),
-            scale: Vec3::new(n[7], n[8], n[9]),
+            scale,
         };
         world.entity_mut(entity).insert((place, Placed));
         Ok(())

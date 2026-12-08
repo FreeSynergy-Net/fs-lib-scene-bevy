@@ -22,9 +22,19 @@ pub(crate) fn numbers<const N: usize>(path: &str, text: &str) -> Result<[f32; N]
     <[f32; N]>::try_from(read).map_err(|_| refuse::invalid(&format!("{path}: '{text}'")))
 }
 
+/// As [`numbers`], for amounts of light: none may be negative.
+#[allow(clippy::result_large_err)]
+pub(crate) fn amounts<const N: usize>(path: &str, text: &str) -> Result<[f32; N], Refusal> {
+    let read: [f32; N] = numbers(path, text)?;
+    if read.iter().any(|n| *n < 0.0) {
+        return Err(refuse::invalid(&format!("{path}: '{text}'")));
+    }
+    Ok(read)
+}
+
 /// A linear RGB color `r g b`.
 #[allow(clippy::result_large_err)]
 pub(crate) fn color(path: &str, text: &str) -> Result<Color, Refusal> {
-    let [r, g, b] = numbers(path, text)?;
+    let [r, g, b] = amounts(path, text)?;
     Ok(Color::linear_rgb(r, g, b))
 }

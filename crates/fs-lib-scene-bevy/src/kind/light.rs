@@ -113,7 +113,7 @@ impl Spawn for Light {
             None => Color::WHITE,
         };
         let intensity = match read::given(node, field::LIGHT_INTENSITY) {
-            Some(text) => read::numbers::<1>(field::LIGHT_INTENSITY, text)?[0],
+            Some(text) => read::amounts::<1>(field::LIGHT_INTENSITY, text)?[0],
             None => 1.0,
         };
         let asked = read::given(node, field::LIGHT_TYPE).unwrap_or("point");

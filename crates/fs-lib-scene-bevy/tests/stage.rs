@@ -173,3 +173,75 @@ fn the_stage_keeps_the_contract() {
     engine.change(&[remove("team")]).expect("all gone");
     assert_eq!(names(&anchors(&mut engine)), Vec::<&str>::new());
 }
+
+fn started() -> BevyEngine {
+    let patient = Waiting::default()
+        .with_frame(Duration::from_secs(10))
+        .with_first_frame(Duration::from_secs(30));
+    let mut engine = BevyEngine::new("")
+        .expect("the engine starts")
+        .with_waiting(patient);
+    let spec = FrameSpec {
+        size: FrameSize {
+            width: 320,
+            height: 180,
+        },
+        format: PixelFormat::Rgba8UnormSrgb,
+        scale_milli: 1000,
+        alpha: false,
+    };
+    let accepted = engine.exports();
+    engine.open(&spec, &accepted).expect("open");
+    engine
+}
+
+/// Values no picture can be made of. One that is let through is drawn once, so the report says what became of the engine.
+#[test]
+fn degenerate_numbers_are_invalid() {
+    let places = [
+        ("scale zero", "0 0 0 0 0 0 1 0 0 0"),
+        ("scale tiny", "0 0 0 0 0 0 1 1e-30 1e-30 1e-30"),
+        ("one axis zero", "0 0 0 0 0 0 1 1 1 0"),
+        ("quaternion overflows", "0 0 0 1e30 0 0 1e30 1 1 1"),
+    ];
+    let mut rows: Vec<(String, Node)> = Vec::new();
+    for light in ["directional", "spot"] {
+        for (what, place) in places {
+            let values = [("scene.light.type", light), ("scene.place", place)];
+            rows.push((
+                format!("{light}, {what}"),
+                node("scene.light", "l", &values),
+            ));
+        }
+    }
+    for (kind, path, text) in [
+        ("scene.group", "scene.ambient", "-1"),
+        ("scene.group", "scene.background", "0 -0.1 0"),
+        ("scene.light", "scene.light.intensity", "-5"),
+        ("scene.light", "scene.light.color", "1 1 -1"),
+        ("scene.marker", "scene.color", "-1 0 0"),
+    ] {
+        rows.push((format!("{path} {text}"), node(kind, "n", &[(path, text)])));
+    }
+
+    let mut engine = started();
+    let mut wrong = Vec::new();
+    for (what, bad) in rows {
+        let mut tree = team(&["a"]);
+        tree.children.push(bad);
+        match engine.show(&tree) {
+            Err(refusal) if refusal.kind == "invalid" => {}
+            Err(refusal) => wrong.push(format!("{what}: {refusal:?}")),
+            Ok(()) => {
+                let tick = Tick {
+                    delta: Duration::from_millis(16),
+                    input: Vec::new(),
+                };
+                let drawn = engine.frame(&tick).map(|_| "drawn");
+                wrong.push(format!("{what}: accepted, then {drawn:?}"));
+                engine = started();
+            }
+        }
+    }
+    assert_eq!(wrong, Vec::<String>::new(), "{wrong:#?}");
+}
