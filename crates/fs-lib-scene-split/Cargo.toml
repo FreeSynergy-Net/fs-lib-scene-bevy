@@ -1,0 +1,23 @@
+[package]
+name = "fs-lib-scene-split"
+description = "The 3D engine in its own process: the scene contracts `FrameSource` and `Stage` over a Unix socket, both ends, without any engine type"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# No Bevy here: a host that uses the process way does not load the engine.
+[dependencies]
+fs-interfaces.workspace = true
+fs-kernel-scene-frame.workspace = true
+fs-kernel-scene-stage.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+capnp.workspace = true
+capnp-rpc.workspace = true
+futures.workspace = true
+async-io.workspace = true
+rustix.workspace = true
+fs-scene-transport-shm.workspace = true

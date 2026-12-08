@@ -1,0 +1,20 @@
+[package]
+name = "fs-scene-runner"
+description = "Split mode of the 3D engine: serves BevyEngine to the one host that started it, and ends with the connection"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+fs-lib-scene-bevy = { path = "../fs-lib-scene-bevy", version = "0.1.0", registry = "freesynergy" }
+fs-lib-scene-split = { path = "../fs-lib-scene-split", version = "0.1.0", registry = "freesynergy" }
+
+[dev-dependencies]
+fs-interfaces.workspace = true
+fs-kernel-scene-frame.workspace = true
+fs-kernel-scene-stage.workspace = true
+fs-scene-transport-shm.workspace = true
+image.workspace = true

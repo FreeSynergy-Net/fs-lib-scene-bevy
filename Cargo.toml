@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/fs-lib-scene-bevy"]
+members = ["crates/fs-lib-scene-bevy", "crates/fs-lib-scene-split", "crates/fs-scene-runner"]
 
 [workspace.package]
 version = "0.1.0"
@@ -46,3 +46,10 @@ fs-interfaces = { version = "0.7.18", registry = "freesynergy" }
 fs-scene-transport-shm = { version = "0.2.1", registry = "freesynergy" }
 # Tests only: the proof picture as PNG.
 image = { version = "0.25", default-features = false, features = ["png"] }
+# Split mode (crate fs-lib-scene-split). Cap'n Proto RPC as everywhere; descriptor passing and peer credentials through `rustix`
+# (no unsafe `sendmsg` of our own); `async-io` makes the socket awaitable without a runtime.
+capnp = "0.27"
+capnp-rpc = "0.27"
+futures = "0.3"
+async-io = "2"
+rustix = { version = "1.1", features = ["fs", "net", "process"] }
