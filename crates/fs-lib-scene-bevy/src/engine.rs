@@ -2,9 +2,12 @@
 
 use std::time::Duration;
 
+use fs_interfaces::module::Refusal;
+use fs_interfaces::object::Node;
 use fs_kernel_scene_frame::{
     BufferIndex, FrameError, FrameReady, FrameSource, FrameSpec, SwapSet, Tick, TransportOffer,
 };
+use fs_kernel_scene_stage::{Anchor, SceneChange, Signal, Stage};
 
 use crate::core::Core;
 use crate::furnish::{Bare, Furnish};
@@ -144,5 +147,46 @@ impl FrameSource for BevyEngine {
 
     fn close(&mut self) {
         self.mail.post(Core::close);
+    }
+}
+
+impl BevyEngine {
+    /// A change of the scene on the engine thread; the next picture may take as long as the first one.
+    #[allow(clippy::result_large_err)]
+    fn staged(
+        &mut self,
+        job: impl FnOnce(&mut Core) -> Result<(), Refusal> + Send + 'static,
+    ) -> Result<(), Refusal> {
+        // A refused list of changes may have applied some of them, so the wait is long either way.
+        self.fresh = true;
+        self.mail
+            .ask(None, job)
+            .unwrap_or_else(|lost| Err(Refusal::of("unavailable", 503, &lost.to_string())))
+    }
+}
+
+/// `show` and `change` may take seconds and are not bounded. An engine that is gone refuses them as `unavailable` (503).
+#[allow(clippy::result_large_err)] // the refusal is the contract's type
+impl Stage for BevyEngine {
+    fn show(&mut self, scene: &Node) -> Result<(), Refusal> {
+        let scene = scene.clone();
+        self.staged(move |core| core.show(&scene))
+    }
+
+    fn change(&mut self, changes: &[SceneChange]) -> Result<(), Refusal> {
+        let changes = changes.to_vec();
+        self.staged(move |core| core.change(&changes))
+    }
+
+    fn signals(&mut self) -> Vec<Signal> {
+        let limit = Some(self.waiting.frame);
+        self.mail.ask(limit, Core::signals).unwrap_or_default()
+    }
+
+    fn anchors(&mut self) -> Vec<Anchor> {
+        let limit = Some(self.waiting.frame);
+        self.mail
+            .ask(limit, |core| core.anchors())
+            .unwrap_or_default()
     }
 }

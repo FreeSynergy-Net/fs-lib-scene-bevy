@@ -37,6 +37,7 @@ bevy = { version = "=0.20.1", default-features = false, features = [
 
 # The scene contract (S1), used as it is. Released versions of registry `freesynergy`.
 fs-kernel-scene-frame = { version = "0.5.4", registry = "freesynergy" }
+fs-kernel-scene-stage = { version = "0.5.4", registry = "freesynergy" }
 fs-interfaces = { version = "0.5.4", registry = "freesynergy" }
 # cpu-shared: the ticket names and the shared-memory block, one crate for both halves.
 fs-scene-transport-shm = { version = "0.1.0", registry = "freesynergy" }

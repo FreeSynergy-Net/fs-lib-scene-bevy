@@ -1839,12 +1839,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs-kernel-scene-stage"
+version = "0.5.4"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "2553af666c79ec33c4e512e8f637c72c4b736476a433d3cfc651d17abe3c296c"
+dependencies = [
+ "fs-interfaces",
+ "fs-kernel-registry",
+]
+
+[[package]]
 name = "fs-lib-scene-bevy"
 version = "0.1.0"
 dependencies = [
  "bevy",
  "fs-interfaces",
  "fs-kernel-scene-frame",
+ "fs-kernel-scene-stage",
  "fs-scene-transport-shm",
  "image",
 ]

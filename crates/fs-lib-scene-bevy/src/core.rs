@@ -1,17 +1,22 @@
-//! Pattern: Facade – on the engine thread: the headless engine, the transports and the open stream behind the five calls of the contract.
+//! Pattern: Facade – on the engine thread: the headless engine, the transports, the open stream and the stage behind the calls of both contracts.
 
 use std::time::{Duration, Instant};
 
-use fs_interfaces::object::Registry;
+use fs_interfaces::module::Refusal;
+use fs_interfaces::object::{Node, Registry};
 use fs_kernel_scene_frame::{
     BufferIndex, FrameError, FrameReady, FrameSpec, FrameTransport, PixelFormat, SwapSet, Tick,
     TransportOffer, pick_transport,
 };
+use fs_kernel_scene_stage::{Anchor, SceneChange, Signal};
 
 use crate::export::{Export, Outlet, exports};
 use crate::furnish::Furnish;
 use crate::headless::Headless;
 use crate::ledger::Ledger;
+use crate::sight;
+use crate::snapshot::{Pointer, Snapshot};
+use crate::stage::Scene;
 
 /// Buffers of one stream: one is shown while the other is drawn.
 const BUFFERS: usize = 2;
@@ -25,6 +30,11 @@ pub(crate) struct Core {
     engine: Headless,
     exports: Registry<dyn Export>,
     stream: Option<Stream>,
+    scene: Scene,
+    /// What the picture drawn last shows.
+    seen: Snapshot,
+    pointer: Pointer,
+    signals: Vec<Signal>,
 }
 
 impl Core {
@@ -35,7 +45,42 @@ impl Core {
             engine,
             exports: exports(),
             stream: None,
+            scene: Scene::new(),
+            seen: Snapshot::default(),
+            pointer: Pointer::default(),
+            signals: Vec::new(),
         }
+    }
+
+    #[allow(clippy::result_large_err)]
+    pub(crate) fn show(&mut self, tree: &Node) -> Result<(), Refusal> {
+        self.scene.show(tree, self.engine.world_mut())?;
+        self.look();
+        Ok(())
+    }
+
+    /// Each change is all or nothing; those before a refused one stay.
+    #[allow(clippy::result_large_err)]
+    pub(crate) fn change(&mut self, changes: &[SceneChange]) -> Result<(), Refusal> {
+        let done = changes
+            .iter()
+            .try_for_each(|one| self.scene.change(one, self.engine.world_mut()));
+        self.look();
+        done
+    }
+
+    fn look(&mut self) {
+        let top = self.scene.top(self.engine.world_mut());
+        let backdrop = sight::look(top, self.engine.world_mut());
+        self.engine.backdrop(backdrop);
+    }
+
+    pub(crate) fn signals(&mut self) -> Vec<Signal> {
+        std::mem::take(&mut self.signals)
+    }
+
+    pub(crate) fn anchors(&self) -> Vec<Anchor> {
+        self.seen.anchors.clone()
     }
 
     pub(crate) fn offers(&self) -> Vec<TransportOffer> {
@@ -73,6 +118,7 @@ impl Core {
             ..*asked
         };
         self.stream = None;
+        self.seen = Snapshot::default();
         self.engine.detach();
         let (buffers, outlet) = way.open(&mut self.engine, &spec, BUFFERS)?;
         self.stream = Some(Stream {
@@ -90,12 +136,15 @@ impl Core {
         let deadline = Instant::now() + limit;
         let delta = tick.delta;
         // Before the buffer is chosen: input is taken even when no picture can be drawn.
+        self.signals
+            .extend(self.pointer.picks(&tick.input, &self.seen));
         self.engine.input(&tick.input);
         let stream = self.stream.as_mut().ok_or(FrameError::NotOpen)?;
         let buffer = stream.ledger.free().ok_or(FrameError::NoFreeBuffer)?;
         stream
             .outlet
             .deliver(&mut self.engine, buffer, delta, deadline)?;
+        self.seen = Snapshot::take(self.engine.world_mut());
         Ok(stream.ledger.announce(buffer, delta))
     }
 
@@ -107,6 +156,7 @@ impl Core {
 
     pub(crate) fn close(&mut self) {
         self.stream = None;
+        self.seen = Snapshot::default();
         self.engine.detach();
     }
 }

@@ -17,6 +17,7 @@ use bevy::window::ExitCondition;
 use fs_kernel_scene_frame::{FrameError, SceneInput};
 
 use crate::control::{self, Controlled};
+use crate::parts::DefaultCamera;
 
 /// Longest side served, in pixels, even if the device could do more.
 const MAX_SIDE: u32 = 16_384;
@@ -24,6 +25,8 @@ const MAX_SIDE: u32 = 16_384;
 pub(crate) struct Headless {
     app: App,
     target: Option<Handle<Image>>,
+    transparent: bool,
+    backdrop: Option<Color>,
 }
 
 impl Headless {
@@ -60,11 +63,32 @@ impl Headless {
         let mut camera = app.world_mut().spawn((
             Camera3d::default(),
             Transform::from_translation(eye).looking_at(Vec3::ZERO, Vec3::Y),
+            DefaultCamera::default(),
         ));
         if let Some(orbit) = orbit {
             camera.insert(orbit);
         }
-        Self { app, target: None }
+        Self {
+            app,
+            target: None,
+            transparent: false,
+            backdrop: None,
+        }
+    }
+
+    /// The color behind everything, as the scene asks (`None`: the engine's own).
+    pub(crate) fn backdrop(&mut self, color: Option<Color>) {
+        self.backdrop = color;
+        self.clear();
+    }
+
+    fn clear(&mut self) {
+        let clear = if self.transparent {
+            ClearColor(Color::NONE)
+        } else {
+            self.backdrop.map_or_else(ClearColor::default, ClearColor)
+        };
+        self.app.world_mut().insert_resource(clear);
     }
 
     pub(crate) fn world_mut(&mut self) -> &mut World {
@@ -83,12 +107,8 @@ impl Headless {
 
     /// Draw into `target` from now on; with `transparent` the empty parts stay clear.
     pub(crate) fn attach(&mut self, target: Handle<Image>, transparent: bool) {
-        let clear = if transparent {
-            ClearColor(Color::NONE)
-        } else {
-            ClearColor::default()
-        };
-        self.app.world_mut().insert_resource(clear);
+        self.transparent = transparent;
+        self.clear();
         self.target = Some(target);
     }
 

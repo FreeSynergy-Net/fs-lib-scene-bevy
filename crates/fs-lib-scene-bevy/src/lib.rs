@@ -5,20 +5,32 @@
 //! [`BevyEngine`] is the engine side of the contract `scene-frame` (`FrameSource`). It draws with Bevy, without a window, on a
 //! thread of its own, and hands each picture over by the transport `cpu-shared` (see [`CPU_SHARED`]).
 //!
-//! The raw input of a tick moves the cameras that are controlled by it (`scene.camera.control`; the engine's default camera
-//! orbits the origin).
+//! The same object is the `Stage` of the contract `scene-stage`: it takes a scene tree and changes to it, reports where the
+//! labelled nodes sit on the picture (it draws no text) and which object a press hit. Node kinds (`scene.group`,
+//! `scene.marker`, `scene.camera`, `scene.light`) and fields are objects in registries. A tree that uses anything else
+//! (models, generated things, shapes, physics, clips) is refused as `unsupported` and nothing changes.
 //!
-//! Not here yet: the scene itself (contract `scene-stage`: until then the engine draws an empty scene seen by its default camera),
-//! picking, transports that share GPU memory.
+//! The raw input of a tick moves the cameras that are controlled by it (`scene.camera.control`; the engine's default camera,
+//! used while the tree has none, orbits what it looks at).
+//!
+//! Not here yet: models, shapes, generated things, physics, the ray test behind `Anchor::in_sight`, transports that share GPU
+//! memory.
 
 mod control;
 mod core;
 mod engine;
 mod export;
+mod field;
 mod furnish;
 mod headless;
+mod kind;
 mod ledger;
 mod mailbox;
+mod parts;
+mod read;
+mod sight;
+mod snapshot;
+mod stage;
 
 #[cfg(test)]
 mod mailbox_tests;

@@ -8,6 +8,8 @@ use bevy::prelude::*;
 use fs_interfaces::object::{Keyed, Registry};
 use fs_kernel_scene_frame::SceneInput;
 
+use crate::parts::DefaultCamera;
+
 /// The value of the engine's own default camera.
 pub(crate) const ORBIT: &str = "orbit";
 
@@ -38,13 +40,25 @@ pub(crate) fn controls() -> Registry<dyn Control> {
     all
 }
 
-/// Give every controlled camera this input, in order.
+/// Give every controlled camera that draws this input, in order.
 pub(crate) fn drive(world: &mut World, input: &[SceneInput]) {
-    let mut cameras = world.query::<(&mut Transform, &mut Controlled)>();
-    for (mut place, mut control) in cameras.iter_mut(world) {
+    let mut cameras = world.query::<(
+        &mut Transform,
+        &mut Controlled,
+        Option<&Camera>,
+        Option<&mut DefaultCamera>,
+    )>();
+    for (mut place, mut control, camera, mut own) in cameras.iter_mut(world) {
+        if camera.is_some_and(|c| !c.is_active) {
+            continue;
+        }
         for one in input {
             if let Some(moved) = control.0.read(one) {
                 *place = moved;
+                // From now on a changed scene leaves the camera where the person put it.
+                if let Some(own) = own.as_mut() {
+                    own.touched = true;
+                }
             }
         }
     }

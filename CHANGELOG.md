@@ -4,6 +4,9 @@ Versions follow ADR 0064 (0.N.x: appending = x, a break = N). No tag is set by t
 
 ## 0.1.0 (unreleased)
 
+- `BevyEngine` is also the `Stage` of the contract `scene-stage`: groups, markers, cameras and lights from a scene tree, changes, anchors for labels drawn by the host, picking. Node kinds and fields are objects in registries; anything else is refused. Written with AI help (Claude Sonnet 5.5, worker).
+- Auf Deutsch: `BevyEngine` ist auch die `Stage` des Vertrags `scene-stage`: Gruppen, Marker, Kameras und Lichter aus einem Szenenbaum, Änderungen, Ankerpunkte für Beschriftungen (die der Host zeichnet), Anklicken. Knotenarten und Felder sind Objekte in Registries; alles andere wird abgelehnt. Mit KI-Hilfe geschrieben (Claude Sonnet 5.5, worker).
+
 - `Waiting` is `#[non_exhaustive]`: build it from `Waiting::default()` with `with_frame` and `with_first_frame`. Written with AI help (Claude Sonnet 5.5, worker).
 - Auf Deutsch: `Waiting` ist `#[non_exhaustive]`: gebaut wird es aus `Waiting::default()` mit `with_frame` und `with_first_frame`. Mit KI-Hilfe geschrieben (Claude Sonnet 5.5, worker).
 - How long `frame` waits is the caller's choice (`Waiting`, `BevyEngine::with_waiting`); the default stays 250 ms, 5 s for the first picture. Written with AI help (Claude Sonnet 5.5, worker).

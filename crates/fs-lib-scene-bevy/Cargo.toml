@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 bevy.workspace = true
 fs-kernel-scene-frame.workspace = true
+fs-kernel-scene-stage.workspace = true
 fs-interfaces.workspace = true
 fs-scene-transport-shm.workspace = true
 
