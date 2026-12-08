@@ -132,7 +132,10 @@ impl FrameSink for SharedSink {
 impl SharedSink {
     fn shown_bytes(&self) -> Vec<u8> {
         let shown = self.fake.shown().expect("a picture is shown");
-        self.blocks[usize::from(shown.buffer.0)].bytes().to_vec()
+        let view = &self.blocks[usize::from(shown.buffer.0)];
+        let mut picture = vec![0; view.len()];
+        assert!(view.copy_to(0, &mut picture));
+        picture
     }
 }
 

@@ -40,7 +40,7 @@ fs-kernel-scene-frame = { version = "0.5.5", registry = "freesynergy" }
 fs-kernel-scene-stage = { version = "0.5.5", registry = "freesynergy" }
 fs-interfaces = { version = "0.5.5", registry = "freesynergy" }
 # cpu-shared: the ticket names and the shared-memory block, one crate for both halves.
-fs-scene-transport-shm = { version = "0.1.0", registry = "freesynergy" }
+fs-scene-transport-shm = { version = "0.2.0", registry = "freesynergy" }
 # Tests only: the proof picture as PNG.
 image = { version = "0.25", default-features = false, features = ["png"] }
 # Split mode (crate fs-lib-scene-split). Cap'n Proto RPC as everywhere; descriptor passing and peer credentials through `rustix`
@@ -54,6 +54,8 @@ rustix = { version = "1.1", features = ["fs", "net", "process"] }
 # UNTIL THE LANDING ONLY (CLAUDE.md §4b): `scene.capnp`, `refuse::too_large`/`unavailable` and `object::LinkPlan` are on
 # fs-kernel-interfaces main and in no released version yet. Remove this block and raise the versions above once they are.
 [patch.freesynergy]
+# Same rule: `View::copy_to` (no slice over memory the engine process can write) is on branch unreviewed/volatile-copy only.
+fs-scene-transport-shm = { git = "https://github.com/FreeSynergy-Net/fs-scene-transport-shm", rev = "868876ff7de4620f91407aef6c39e8ced6c18c93" }
 fs-interfaces = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "1acdcfad5b1762633b02d14664d67dc97718836c" }
 fs-kernel-scene-frame = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "1acdcfad5b1762633b02d14664d67dc97718836c" }
 fs-kernel-scene-stage = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces", rev = "1acdcfad5b1762633b02d14664d67dc97718836c" }

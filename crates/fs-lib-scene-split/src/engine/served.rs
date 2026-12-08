@@ -18,9 +18,9 @@ use fs_kernel_scene_stage::{Signal, refuse};
 use futures::channel::oneshot;
 use futures::future::select;
 
+use crate::SceneEngine;
 use crate::codec::{self, Bad, count};
 use crate::line::{self, End, MAX_DESCRIPTORS, Outbox};
-use crate::{SceneEngine, host};
 
 struct Served {
     engine: RefCell<Box<dyn SceneEngine>>,
@@ -206,7 +206,7 @@ impl engine::Server for Served {
     }
 }
 
-/// Pattern: Decorator – the engine capability that also answers `Control`.
+/// Pattern: Decorator – the engine capability that also answers `Control`. Repeats `fs-rpc`: see the crate header.
 struct Controlled {
     engine: capnp::capability::Rc<Served>,
     stop: Cell<Option<oneshot::Sender<()>>>,
@@ -254,7 +254,7 @@ impl Server for Dispatch {
                 let mut out = results.get().init_as::<control::version_results::Builder>();
                 out.set_program("fs-scene-runner");
                 out.set_version(env!("CARGO_PKG_VERSION"));
-                out.set_protocol(host::PROTOCOL);
+                out.set_protocol(crate::RPC_LEVEL);
                 Ok(())
             }
             _ => Err(capnp::Error::unimplemented(

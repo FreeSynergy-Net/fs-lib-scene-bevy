@@ -21,13 +21,11 @@ use futures::executor::LocalPool;
 use futures::future::{Either, select};
 use futures::task::LocalSpawnExt;
 
+use super::answers::AnswersOnly;
 use super::import::importable;
 use super::start::Process;
 use crate::codec::{self, Bad};
 use crate::line::{self, End, Inbox};
-
-/// The level of this wire in `Control.version`.
-pub(crate) const PROTOCOL: u32 = 1;
 
 /// Signals kept for a host that has not asked for them yet.
 pub(super) const KEPT_SIGNALS: usize = 4 * wire::MAX_SIGNALS as usize;
@@ -91,6 +89,10 @@ pub(super) type Gone = String;
 
 #[allow(clippy::needless_pass_by_value)] // the shape `map_err` wants
 pub(super) fn rpc(error: capnp::Error) -> Gone {
+    // An exception carries the engine's text: limited like every other text of the wire.
+    if error.extra.len() > wire::MAX_TEXT_BYTES as usize {
+        return "the engine's error text is over the limit".to_owned();
+    }
     codec::masked(&error.to_string())
 }
 
@@ -103,6 +105,7 @@ impl Client {
     pub(super) fn connect(socket: UnixStream, patience: Patience) -> io::Result<Self> {
         let inbox = Rc::new(RefCell::new(Inbox::default()));
         let network = line::network(socket, End::Host(Rc::clone(&inbox)))?;
+        let network = Box::new(AnswersOnly(network));
         // No bootstrap capability on the host side: the engine can call nothing here.
         let mut system = RpcSystem::new(network, None);
         let engine: engine::Client = system.bootstrap(Side::Server);
@@ -130,6 +133,7 @@ impl Client {
         limit: Duration,
         call: impl Future<Output = Result<T, capnp::Error>>,
     ) -> Result<T, Gone> {
+        self.inbox.borrow_mut().received = 0;
         self.pool.run_until(async {
             match select(pin!(call), Timer::after(limit)).await {
                 Either::Left((done, _)) => done.map_err(rpc),
@@ -140,6 +144,7 @@ impl Client {
 
     /// Send a call without waiting for its answer; the promise lives until it is answered.
     pub(super) fn post(&mut self, call: impl Future<Output = Result<(), capnp::Error>> + 'static) {
+        self.inbox.borrow_mut().received = 0;
         let _ = self.pool.spawner().spawn_local(async move {
             let _ = call.await;
         });
@@ -154,8 +159,8 @@ impl Client {
         );
         let version = control.version_request().send().promise;
         let version = self.wait(slow, version)?;
-        if version.get().map_err(rpc)?.get_protocol() != PROTOCOL {
-            return Err("the engine speaks another version of the wire".to_owned());
+        if version.get().map_err(rpc)?.get_protocol() != crate::RPC_LEVEL {
+            return Err("the engine speaks another level of RPC".to_owned());
         }
         let exports = self.engine.exports_request().send().promise;
         let exports = self.wait(slow, exports)?;
@@ -167,5 +172,34 @@ impl Client {
         let mut offers = codec::read_offers(offers).map_err(bad)?;
         offers.retain(|o| o.reach == Reach::SameMachine && known.get(&o.id.0).is_some());
         Ok(offers)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::liar::{Fault, Liar};
+
+    #[test]
+    fn every_call_gives_the_engine_a_new_allowance() {
+        let (host, engine) = UnixStream::pair().expect("a pair");
+        let liar = Liar {
+            fault: Fault::Nothing,
+            frames: 0,
+        };
+        std::thread::spawn(move || crate::serve(engine, Box::new(liar)));
+        let mut client = Client::connect(host, Patience::default()).expect("connects");
+        client.inbox.borrow_mut().received = line::ALLOWANCE;
+        client.offers().expect("what came before does not count");
+    }
+
+    #[test]
+    fn an_error_text_over_the_limit_is_not_passed_on() {
+        let short = rpc(capnp::Error::failed("a\nb".to_owned()));
+        assert!(short.ends_with("a?b"), "{short}");
+        let long = rpc(capnp::Error::failed(
+            "x".repeat(wire::MAX_TEXT_BYTES as usize + 1),
+        ));
+        assert_eq!(long, "the engine's error text is over the limit");
     }
 }

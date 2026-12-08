@@ -125,10 +125,10 @@ fn picture(engine: &mut dyn SceneEngine) -> (Vec<u8>, String, String) {
             View::open(handle, size).expect("maps")
         })
         .collect();
-    let mut shown = Vec::new();
+    let mut shown = vec![0; views[0].len()];
     for _ in 0..3 {
         let ready = engine.frame(&tick(Vec::new())).expect("a picture");
-        shown = views[usize::from(ready.buffer.0)].bytes().to_vec();
+        assert!(views[usize::from(ready.buffer.0)].copy_to(0, &mut shown));
         engine.release(ready.buffer);
     }
     let anchors = engine.anchors();
