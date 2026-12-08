@@ -30,10 +30,9 @@ const TIMED: u32 = 30;
 /// the default for one picture of this size. Everywhere else the default is part of what is tested.
 fn patience() -> Waiting {
     if cfg!(windows) {
-        Waiting {
-            frame: Duration::from_secs(10),
-            first_frame: Duration::from_secs(30),
-        }
+        Waiting::default()
+            .with_frame(Duration::from_secs(10))
+            .with_first_frame(Duration::from_secs(30))
     } else {
         Waiting::default()
     }

@@ -13,12 +13,41 @@ use crate::mailbox::Mailbox;
 /// Pattern: Value Object – how long `frame` waits for a picture before it reports the loss.
 ///
 /// The default suits a graphics card. A host on a slow device (a software rasteriser) may wait longer.
+/// More limits may be added: start from the default and change what differs.
+///
+/// ```
+/// use std::time::Duration;
+/// use fs_lib_scene_bevy::Waiting;
+///
+/// let patient = Waiting::default()
+///     .with_frame(Duration::from_secs(10))
+///     .with_first_frame(Duration::from_secs(30));
+/// assert_eq!(patient.frame, Duration::from_secs(10));
+/// assert_eq!(patient.first_frame, Duration::from_secs(30));
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Waiting {
     /// Longest wait for a picture.
     pub frame: Duration,
     /// Longest wait for the first picture after `open` (pipelines may still compile).
     pub first_frame: Duration,
+}
+
+impl Waiting {
+    /// Wait at most `limit` for a picture.
+    #[must_use]
+    pub const fn with_frame(mut self, limit: Duration) -> Self {
+        self.frame = limit;
+        self
+    }
+
+    /// Wait at most `limit` for the first picture after `open`.
+    #[must_use]
+    pub const fn with_first_frame(mut self, limit: Duration) -> Self {
+        self.first_frame = limit;
+        self
+    }
 }
 
 impl Default for Waiting {
