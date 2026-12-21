@@ -27,3 +27,8 @@ Open items for this repo. Done = tick the line in the same commit that does the 
 - [ ] 21.12. Waiting state set by host from a setting · blocked: no host; needs S8 and S7
 - [ ] 21.12. Windows picture tests need a graphics device · Unknown whether the Windows runner can run the picture and conformance tests at all
 - [ ] 21.12. Figures step F4: Bevy engine feature for symbios figures, taken from the probe
+- [ ] 21.12. Bevy frame source and shared-memory transport · the export half of the shared-memory transport and the frame source built from the probe; picture through a fake sink
+- [ ] 21.12. Hostile engine floods host memory · the host reader has no byte budget; an unsolicited flood raised memory by 1 GB in 8 s; add a budget reset per write and the flood probe as a test; file an upstream flow-control request
+- [ ] 21.12. S3 review and licence · contains unsafe shared memory so it needs a security review; MIT-0 licence for the pin; git revision on the landed S1 (started)
+- [ ] 21.12. S7 split (security module) · proxy and runner over a shared-memory socket; needs an interfaces release containing scene.capnp, drop the patch, final review (started)
+- [ ] 21.12. Zero-copy path · waits for a report to the Blinc project
