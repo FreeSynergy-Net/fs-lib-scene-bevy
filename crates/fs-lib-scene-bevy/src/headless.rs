@@ -4,6 +4,8 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use bevy::app::TerminalCtrlCHandlerPlugin;
+use bevy::asset::io::AssetSourceBuilder;
+use bevy::asset::io::memory::{Dir, MemoryAssetReader};
 use bevy::camera::RenderTarget;
 use bevy::prelude::*;
 use bevy::render::RenderPlugin;
@@ -17,6 +19,7 @@ use bevy::window::ExitCondition;
 use fs_kernel_scene_frame::{FrameError, SceneInput};
 
 use crate::control::{self, Controlled};
+use crate::models::{ModelDir, SOURCE};
 use crate::parts::DefaultCamera;
 
 /// Longest side served, in pixels, even if the device could do more.
@@ -37,6 +40,14 @@ impl Headless {
             settings.backends = Some(asked);
         }
         let mut app = App::new();
+        // The memory the glTF decoder reads from: registered before the asset plugin builds its sources.
+        let models = Dir::default();
+        let reader = models.clone();
+        app.register_asset_source(
+            SOURCE,
+            AssetSourceBuilder::new(move || Box::new(MemoryAssetReader { root: reader.clone() })),
+        );
+        app.insert_resource(ModelDir(models));
         app.add_plugins(
             DefaultPlugins
                 .set(WindowPlugin {

@@ -195,3 +195,90 @@ fn a_cube_arrives_through_the_fake_sink() {
         image::save_buffer(path, &picture, WIDTH, HEIGHT, image::ColorType::Rgba8).expect("png");
     }
 }
+
+/// One quad (2 x 2, facing +Z, orange) as a glTF binary, built by hand: the test needs no file.
+fn quad_glb() -> Vec<u8> {
+    let positions: [[f32; 3]; 4] = [[-1.0, -1.0, 0.0], [1.0, -1.0, 0.0], [1.0, 1.0, 0.0], [-1.0, 1.0, 0.0]];
+    let mut bin: Vec<u8> = Vec::new();
+    for p in positions {
+        p.iter().for_each(|v| bin.extend(v.to_le_bytes()));
+    }
+    for _ in 0..4 {
+        [0.0f32, 0.0, 1.0].iter().for_each(|v| bin.extend(v.to_le_bytes()));
+    }
+    [0u16, 1, 2, 0, 2, 3].iter().for_each(|v| bin.extend(v.to_le_bytes()));
+    let json = r#"{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1},"indices":2,"material":0}]}],
+"materials":[{"pbrMetallicRoughness":{"baseColorFactor":[0.9,0.4,0.1,1.0],"metallicFactor":0.0,"roughnessFactor":1.0}}],
+"accessors":[{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3","min":[-1,-1,0],"max":[1,1,0]},
+{"bufferView":1,"componentType":5126,"count":4,"type":"VEC3"},{"bufferView":2,"componentType":5123,"count":6,"type":"SCALAR"}],
+"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":48,"target":34962},{"buffer":0,"byteOffset":48,"byteLength":48,"target":34962},
+{"buffer":0,"byteOffset":96,"byteLength":12,"target":34963}],"buffers":[{"byteLength":108}]}"#;
+    let mut json = json.as_bytes().to_vec();
+    while json.len() % 4 != 0 {
+        json.push(b' ');
+    }
+    let total = u32::try_from(12 + 8 + json.len() + 8 + bin.len()).expect("small");
+    let mut glb = Vec::new();
+    glb.extend(b"glTF");
+    glb.extend(2u32.to_le_bytes());
+    glb.extend(total.to_le_bytes());
+    glb.extend(u32::try_from(json.len()).expect("small").to_le_bytes());
+    glb.extend(0x4E4F_534Au32.to_le_bytes());
+    glb.extend(json);
+    glb.extend(u32::try_from(bin.len()).expect("small").to_le_bytes());
+    glb.extend(0x004E_4942u32.to_le_bytes());
+    glb.extend(bin);
+    glb
+}
+
+struct OneModel;
+
+impl crate::Models for OneModel {
+    fn glb(&self, identity: &str) -> Option<Vec<u8>> {
+        (identity == "quad").then(quad_glb)
+    }
+}
+
+#[test]
+fn a_gltf_model_arrives_through_the_fake_sink() {
+    use fs_interfaces::module::Value;
+    use fs_interfaces::object::Node;
+    use fs_kernel_scene_stage::Stage;
+
+    let mut engine = BevyEngine::with_models("", std::sync::Arc::new(OneModel))
+        .expect("the engine starts")
+        .with_waiting(patience());
+    let mut root = Node::new("scene.group", "root");
+    let mut light = Node::new("scene.light", "sun");
+    light.values = vec![Value::new("scene.light.type", "directional")];
+    let mut model = Node::new("scene.model", "quad");
+    model.values = vec![Value::new("scene.model", "quad")];
+    root.children = vec![light, model];
+    engine.show(&root).expect("the model is accepted");
+    let mut sink = SharedSink::default();
+    let spec = FrameSpec {
+        size: FrameSize { width: WIDTH, height: HEIGHT },
+        format: PixelFormat::Bgra8UnormSrgb,
+        scale_milli: 1000,
+        alpha: false,
+    };
+    let set = engine.open(&spec, &sink.imports()).expect("open");
+    sink.attach(set).expect("attach");
+    let tick = Tick { delta: Duration::from_millis(16), input: Vec::new() };
+    // The file is decoded in the background, so the first pictures may still be empty.
+    for _ in 0..400 {
+        step(&mut engine, &mut sink, &tick);
+        let seen = sink.shown_bytes();
+        if pixel(&seen, WIDTH / 2, HEIGHT / 2) != pixel(&seen, 0, 0) {
+            break;
+        }
+    }
+    let picture = sink.shown_bytes();
+    let middle = pixel(&picture, WIDTH / 2, HEIGHT / 2);
+    assert_ne!(middle, pixel(&picture, 0, 0), "no model in the middle");
+    assert!(middle[0] > middle[2], "the model is orange, rgba order: {middle:?}");
+    if let Some(path) = std::env::var_os("FS_SCENE_PICTURE_MODEL") {
+        image::save_buffer(path, &picture, WIDTH, HEIGHT, image::ColorType::Rgba8).expect("png");
+    }
+}

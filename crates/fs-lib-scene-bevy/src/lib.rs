@@ -8,12 +8,12 @@
 //! The same object is the `Stage` of the contract `scene-stage`: it takes a scene tree and changes to it, reports where the
 //! labelled nodes sit on the picture (it draws no text) and which object a press hit. Node kinds (`scene.group`,
 //! `scene.marker`, `scene.camera`, `scene.light`) and fields are objects in registries. A tree that uses anything else
-//! (models, generated things, shapes, physics, clips) is refused as `unsupported` and nothing changes.
+//! (generated things, shapes, physics, clips) is refused as `unsupported` and nothing changes.
 //!
 //! The raw input of a tick moves the cameras that are controlled by it (`scene.camera.control`; the engine's default camera,
 //! used while the tree has none, orbits what it looks at).
 //!
-//! Not here yet: models, shapes, generated things, physics, the ray test behind `Anchor::in_sight`, transports that share GPU
+//! Models (`scene.model`) arrive through the port [`Models`]. Not here yet: shapes, generated things, physics, the ray test behind `Anchor::in_sight`, transports that share GPU
 //! memory.
 
 mod control;
@@ -26,6 +26,7 @@ mod headless;
 mod kind;
 mod ledger;
 mod mailbox;
+mod models;
 mod parts;
 mod read;
 mod sight;
@@ -38,4 +39,5 @@ mod mailbox_tests;
 mod picture_tests;
 
 pub use engine::{BevyEngine, Waiting};
+pub use models::Models;
 pub use fs_scene_transport_shm::{CPU_SHARED, FIELD_SIZE, FIELD_STRIDE};

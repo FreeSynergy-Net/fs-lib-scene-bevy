@@ -83,6 +83,14 @@ impl BevyEngine {
         Self::start(graphics, Box::new(Bare))
     }
 
+    /// Start the engine with a source of model files: nodes of kind `scene.model` are shown from what the port answers.
+    ///
+    /// # Errors
+    /// As [`BevyEngine::new`].
+    pub fn with_models(graphics: &str, models: std::sync::Arc<dyn crate::Models>) -> Result<Self, FrameError> {
+        Self::start(graphics, Box::new(crate::furnish::Given(models)))
+    }
+
     /// Wait for pictures as long as `waiting` says, instead of the default.
     #[must_use]
     pub fn with_waiting(mut self, waiting: Waiting) -> Self {
