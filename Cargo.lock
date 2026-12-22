@@ -2091,7 +2091,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "fs-scene-runner"
+name = "fs-scene-transport-shm"
+version = "0.2.1"
+source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
+checksum = "9e874f8478d61ec21615c8a5bdec2f7b9068a7560231359ff66f2d6c20b6dcc0"
+dependencies = [
+ "memmap2",
+ "rustix",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "fs-service-scene-runner"
 version = "0.1.0"
 dependencies = [
  "fs-interfaces",
@@ -2101,17 +2112,6 @@ dependencies = [
  "fs-lib-scene-split",
  "fs-scene-transport-shm",
  "image",
-]
-
-[[package]]
-name = "fs-scene-transport-shm"
-version = "0.2.1"
-source = "registry+https://github.com/FreeSynergy-Net/fs-crates"
-checksum = "9e874f8478d61ec21615c8a5bdec2f7b9068a7560231359ff66f2d6c20b6dcc0"
-dependencies = [
- "memmap2",
- "rustix",
- "windows-sys 0.61.2",
 ]
 
 [[package]]

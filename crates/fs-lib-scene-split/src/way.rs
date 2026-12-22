@@ -17,7 +17,7 @@ pub struct ProcessWay {
 }
 
 impl ProcessWay {
-    /// `runner` is the absolute path of `fs-scene-runner`; `graphics` the host's graphics backend (see `BevyEngine::new`).
+    /// `runner` is the absolute path of `fs-service-scene-runner`; `graphics` the host's graphics backend (see `BevyEngine::new`).
     #[must_use]
     pub fn new(runner: PathBuf, graphics: &str) -> Self {
         Self {

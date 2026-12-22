@@ -1,5 +1,5 @@
 [package]
-name = "fs-scene-runner"
+name = "fs-service-scene-runner"
 description = "Split mode of the 3D engine: serves BevyEngine to the one host that started it, and ends with the connection"
 version.workspace = true
 edition.workspace = true

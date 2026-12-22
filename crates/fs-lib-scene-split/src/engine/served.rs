@@ -252,7 +252,7 @@ impl Server for Dispatch {
             }
             1 => {
                 let mut out = results.get().init_as::<control::version_results::Builder>();
-                out.set_program("fs-scene-runner");
+                out.set_program("fs-service-scene-runner");
                 out.set_version(env!("CARGO_PKG_VERSION"));
                 out.set_protocol(crate::RPC_LEVEL);
                 Ok(())

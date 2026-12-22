@@ -51,7 +51,7 @@ pub struct Remote {
 }
 
 impl Remote {
-    /// Start `runner` (absolute path of `fs-scene-runner`) and connect to it. `graphics` as for `BevyEngine::new`.
+    /// Start `runner` (absolute path of `fs-service-scene-runner`) and connect to it. `graphics` as for `BevyEngine::new`.
     ///
     /// # Errors
     /// `unavailable` 503: no private runtime directory, the runner does not start, or it does not answer.
