@@ -13,7 +13,7 @@ Open items for this repo. Done = tick the line in the same commit that does the 
 - [ ] 21.12. Engine draws an empty world until the tree stage exists · The public engine draws an empty world with a fixed default camera; the test cube is test-only content; bounding framing waits for the tree
 - [ ] 21.12. Engine exception text unbounded · An engine exception text over the size limit is not cut to a fixed text
 - [ ] 21.12. Engine way for the scene part · the scene part is an engine way registered later by the scene component; the starter must not refuse a plan that names it
-- [ ] 21.12. Forbidden-name gate misses bare names · The gate matches only prefixed engine names; add the bare winit and egui names
+- [x] 22.12. Forbidden-name gate misses bare names · The gate matches only prefixed engine names; add the bare winit and egui names
 - [ ] 21.12. Later 3D steps and figure packages · steps S7 to S14 and the figure packages F0 to F7 come after the first picture; not in the current order
 - [ ] 21.12. Not covered by the split security review · Branch CI, runner tests, codec limits and Windows and macOS were not checked
 - [ ] 21.12. Orbit camera and input are not yet wired to the scene camera from the tree (step S8)
