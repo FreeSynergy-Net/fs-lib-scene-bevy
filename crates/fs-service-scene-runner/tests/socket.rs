@@ -115,3 +115,42 @@ fn a_handle_the_starter_left_open_is_closed_by_the_runner() {
         "the leaked write end is still open in the runner: {seen:?}"
     );
 }
+
+/// The runner leaves no core dump and cannot be attached to: its limit on core files is 0, and its `/proc/<pid>/environ` belongs
+/// to root (the kernel's sign of a process that is not dumpable).
+#[test]
+fn the_runner_is_not_dumpable_and_leaves_no_core() {
+    use std::os::unix::fs::MetadataExt;
+    let dir = Dir::new("dump");
+    let socket = dir.0.join("s");
+    let mut runner = Command::new(RUNNER)
+        .arg("--socket")
+        .arg(&socket)
+        .args(["--graphics", ""])
+        .stdin(Stdio::null())
+        .spawn()
+        .expect("the runner starts");
+    let end = Instant::now() + Duration::from_secs(20);
+    while !socket.exists() {
+        assert!(Instant::now() < end, "no socket");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let id = runner.id();
+    let limits = std::fs::read_to_string(format!("/proc/{id}/limits")).unwrap_or_default();
+    let owner = std::fs::metadata(format!("/proc/{id}/environ")).map(|m| m.uid());
+    let _ = runner.kill();
+    let _ = runner.wait();
+    let core = limits
+        .lines()
+        .find(|l| l.starts_with("Max core file size"))
+        .unwrap_or_default();
+    assert!(
+        core.split_whitespace().rev().nth(2) == Some("0"),
+        "core limit: {core:?}"
+    );
+    assert_eq!(
+        owner.expect("its proc entry"),
+        0,
+        "the runner is dumpable: its /proc environ file belongs to the user"
+    );
+}

@@ -30,6 +30,8 @@ fn main() -> std::process::ExitCode {
             // Said out loud: a host that leaks handles must not be invisible.
             eprintln!("fs-service-scene-runner: closed {closed} handles the starter left open");
         }
+        // No core dump and nobody may attach: set BEFORE the first byte of the host is read (the handle list above needed `/proc/self/fd`).
+        no_dump()?;
         let stream = fs_lib_scene_split::accept_host(&PathBuf::from(socket), CONNECT_LIMIT)?;
         // Nothing the host sends is parsed before this is in force: the order is handles closed, line accepted, confinement, engine.
         let folder = std::env::current_exe()?
@@ -50,6 +52,20 @@ fn main() -> std::process::ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// This process leaves no core dump (its memory holds the model files and the host's pictures) and cannot be attached to by another
+/// process of the same user.
+#[cfg(target_os = "linux")]
+fn no_dump() -> std::io::Result<()> {
+    use rustix::process::{DumpableBehavior, Resource, Rlimit, set_dumpable_behavior, setrlimit};
+    let none = Rlimit {
+        current: Some(0),
+        maximum: Some(0),
+    };
+    setrlimit(Resource::Core, none)?;
+    set_dumpable_behavior(DumpableBehavior::NotDumpable)?;
+    Ok(())
 }
 
 /// Close one inherited handle by its number.

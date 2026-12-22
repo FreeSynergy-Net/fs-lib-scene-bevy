@@ -67,8 +67,18 @@ fn forbidden(path: &Path) -> bool {
         .iter()
         .map(Path::new)
         .any(|root| path.starts_with(root) || root.starts_with(path));
-    let proc = path.starts_with("/proc") && !path.starts_with("/proc/self");
+    let own = Path::new("/proc").join(std::process::id().to_string());
+    let proc =
+        path.starts_with("/proc") && !path.starts_with("/proc/self") && !path.starts_with(own);
     !path.is_absolute() || path == Path::new("/") || private || proc
+}
+
+/// A path with a `.` or `..` component: its text says one thing and the file system another.
+fn has_dots(path: &Path) -> bool {
+    // The text, not `components()`: that already drops a `.` in the middle of a path.
+    path.to_string_lossy()
+        .split('/')
+        .any(|part| part == "." || part == "..")
 }
 
 /// Bytes in a gibibyte.
@@ -134,6 +144,11 @@ impl Plan {
     /// # Errors
     /// [`Refused::Floor`] naming the first path that breaks one.
     pub fn check(&self) -> Result<(), Refused> {
+        for path in self.read.iter().chain(&self.devices) {
+            if has_dots(path) {
+                return Err(Refused::Floor(path.clone()));
+            }
+        }
         for path in &self.read {
             if forbidden(path) {
                 return Err(Refused::Floor(path.clone()));
@@ -148,6 +163,37 @@ impl Plan {
             }
         }
         Ok(())
+    }
+
+    /// The paths the confinement really uses: every path resolved through the file system (links followed) and the floors asked of
+    /// the RESULT, because the system opens the real target, not the text. A path that cannot be resolved (it does not exist here)
+    /// is left out and returned in the third list so the report can say it.
+    ///
+    /// # Errors
+    /// [`Refused::Floor`] naming the path whose target breaks a floor.
+    #[allow(clippy::type_complexity)]
+    pub fn resolved(&self) -> Result<(Vec<PathBuf>, Vec<PathBuf>, Vec<PathBuf>), Refused> {
+        self.check()?;
+        let mut gone = Vec::new();
+        let mut read = Vec::new();
+        for path in &self.read {
+            match std::fs::canonicalize(path) {
+                Ok(target) if forbidden(&target) => return Err(Refused::Floor(path.clone())),
+                Ok(target) => read.push(target),
+                Err(_) => gone.push(path.clone()),
+            }
+        }
+        let mut devices = Vec::new();
+        for path in &self.devices {
+            match std::fs::canonicalize(path) {
+                Ok(target) if !target.starts_with("/dev") || target == Path::new("/dev") => {
+                    return Err(Refused::Floor(path.clone()));
+                }
+                Ok(target) => devices.push(target),
+                Err(_) => gone.push(path.clone()),
+            }
+        }
+        Ok((read, devices, gone))
     }
 
     /// Whether `got` (the system's level, `None` = nothing) meets the minimum the plan asks for.

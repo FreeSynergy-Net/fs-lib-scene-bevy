@@ -6,6 +6,10 @@
 //! environment and judges the exit.
 #![allow(missing_docs)]
 
+#[cfg(target_os = "linux")]
+#[path = "confine/floors.rs"]
+mod floors_rows;
+
 #[cfg(not(target_os = "linux"))]
 fn main() {}
 
@@ -16,6 +20,7 @@ fn main() {
 
 #[cfg(target_os = "linux")]
 mod linux {
+
     use std::io::ErrorKind;
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::path::PathBuf;
@@ -35,46 +40,84 @@ mod linux {
         ("memory-bomb", memory_bomb),
     ];
 
+    /// The names of the tests, as the libtest protocol lists them (a harness such as nextest asks `--list --format terse`).
+    fn names() -> Vec<&'static str> {
+        std::iter::once("floors")
+            .chain(ROWS.iter().map(|(name, _)| *name))
+            .collect()
+    }
+
     pub(super) fn main() {
         if let Some(row) = std::env::var_os(SWITCH) {
-            let row = row.to_string_lossy().into_owned();
-            let Some((_, run)) = ROWS.iter().find(|(name, _)| *name == row) else {
-                eprintln!("no row {row}");
-                std::process::exit(2);
-            };
-            match run() {
-                Ok(()) => std::process::exit(0),
-                Err(why) => {
-                    eprintln!("CONFINE-FAILED {row}: {why}");
-                    std::process::exit(3);
+            child(&row.to_string_lossy());
+        }
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        if args.iter().any(|arg| arg == "--list") {
+            // Only the plain list: no ignored tests exist.
+            if !args.iter().any(|arg| arg == "--ignored") {
+                for name in names() {
+                    println!("{name}: test");
                 }
             }
+            return;
         }
-        floors();
+        let asked: Vec<&str> = match args.iter().position(|arg| arg == "--exact") {
+            Some(at) => args
+                .iter()
+                .skip(at + 1)
+                .filter(|arg| !arg.starts_with("--"))
+                .map(String::as_str)
+                .collect(),
+            None => names(),
+        };
         let mut failed = false;
-        for (name, _) in ROWS {
-            let out = Command::new(std::env::current_exe().expect("this binary"))
-                .env(SWITCH, name)
-                .env("FS_CONFINE_SOCKET", parent_socket())
-                .output()
-                .expect("the child starts");
-            let said = String::from_utf8_lossy(&out.stdout);
-            let wrong = String::from_utf8_lossy(&out.stderr);
-            // The memory bomb is MEANT to end badly: it must not print that it got through, and it must not end in order.
-            let ok = if name == "memory-bomb" {
-                !said.contains("NOT-LIMITED") && !out.status.success()
-            } else {
-                out.status.success()
-            };
-            println!("row {name}: {}", if ok { "ok" } else { "FAILED" });
-            if !ok {
-                failed = true;
-                println!("{wrong}\n{said}");
-            }
+        for name in asked {
+            let ok = parent(name);
+            println!("test {name} ... {}", if ok { "ok" } else { "FAILED" });
+            failed |= !ok;
         }
         if failed {
-            std::process::exit(1);
+            std::process::exit(101);
         }
+    }
+
+    /// The confined child: runs ONE row on the main thread of its own process and ends with the verdict.
+    fn child(row: &str) -> ! {
+        let Some((_, run)) = ROWS.iter().find(|(name, _)| *name == row) else {
+            eprintln!("no row {row}");
+            std::process::exit(2);
+        };
+        match run() {
+            Ok(()) => std::process::exit(0),
+            Err(why) => {
+                eprintln!("CONFINE-FAILED {row}: {why}");
+                std::process::exit(3);
+            }
+        }
+    }
+
+    /// One test: the floors in this process, every other row in a child of its own.
+    fn parent(name: &str) -> bool {
+        if name == "floors" {
+            return std::panic::catch_unwind(super::floors_rows::floors).is_ok();
+        }
+        let out = Command::new(std::env::current_exe().expect("this binary"))
+            .env(SWITCH, name)
+            .env("FS_CONFINE_SOCKET", parent_socket())
+            .output()
+            .expect("the child starts");
+        let said = String::from_utf8_lossy(&out.stdout);
+        let wrong = String::from_utf8_lossy(&out.stderr);
+        // The memory bomb is MEANT to end badly: it must not print that it got through, and it must not end in order.
+        let ok = if name == "memory-bomb" {
+            !said.contains("NOT-LIMITED") && !out.status.success()
+        } else {
+            out.status.success()
+        };
+        if !ok {
+            println!("{wrong}\n{said}");
+        }
+        ok
     }
 
     /// A pathname socket the PARENT listens on, outside every plan.
@@ -239,64 +282,5 @@ mod linux {
         let big = vec![1u8; 1 << 30];
         println!("NOT-LIMITED {}", big.len());
         Ok(())
-    }
-
-    /// Plans that break a floor are refused, and the minimum is kept.
-    fn floors() {
-        let runner = std::path::Path::new("/opt/runner");
-        for bad in [
-            "/",
-            "relative/path",
-            "/home",
-            "/home/x/.cache",
-            "/root",
-            "/run/user/1000",
-            "/var/home/x",
-            "/tmp",
-            "/var/tmp/x",
-            "/run",
-            "/var",
-            "/proc",
-            "/proc/1/mem",
-        ] {
-            let mut plan = Plan::standard(runner);
-            plan.read.push(bad.into());
-            assert_eq!(plan.check(), Err(Refused::Floor(bad.into())), "{bad}");
-        }
-        let mut plan = Plan::standard(runner);
-        plan.read.push("/proc/self/maps".into());
-        assert_eq!(plan.check(), Ok(()));
-        // The own folder inside a private root is left out and said, never read.
-        let inside = Plan::standard(std::path::Path::new("/home/someone/bin"));
-        assert!(!inside.read.iter().any(|p| p.starts_with("/home")));
-        assert_eq!(inside.left_out, [PathBuf::from("/home/someone/bin")]);
-        let mut plan = Plan::standard(runner);
-        plan.devices.push("/etc".into());
-        assert!(matches!(plan.check(), Err(Refused::Floor(_))));
-        let mut plan = Plan::standard(runner);
-        plan.minimum = Some(200);
-        assert_eq!(
-            plan.minimum_met(Some(6)),
-            Err(Refused::Below {
-                wanted: 200,
-                got: 6
-            })
-        );
-        assert_eq!(
-            plan.minimum_met(None),
-            Err(Refused::Below {
-                wanted: 200,
-                got: 0
-            })
-        );
-        plan.minimum = Some(4);
-        assert_eq!(plan.minimum_met(Some(6)), Ok(()));
-        assert_eq!(Plan::standard(runner).minimum_met(None), Ok(()));
-        let mut plan = Plan::standard(runner);
-        plan.memory = 0;
-        assert_eq!(plan.check(), Err(Refused::Memory(0)));
-        plan.memory = u64::MAX;
-        assert_eq!(plan.check(), Err(Refused::Memory(u64::MAX)));
-        println!("floors: ok");
     }
 }

@@ -32,7 +32,7 @@ fn system(why: &impl std::fmt::Display) -> Refused {
 
 impl Confinement for Landlock {
     fn confine(&self, plan: &Plan) -> Result<Report, Refused> {
-        plan.check()?;
+        let (read_paths, device_paths, gone) = plan.resolved()?;
         let running = threads()?;
         if running != 1 {
             return Err(Refused::Threads(running));
@@ -45,9 +45,9 @@ impl Confinement for Landlock {
             .and_then(|set| set.scope(Scope::from_all(ASKED)))
             .and_then(landlock::Ruleset::create)
             .map_err(|why| system(&why))?
-            .add_rules(path_beneath_rules(&plan.read, read))
+            .add_rules(path_beneath_rules(&read_paths, read))
             .map_err(|why| system(&why))?
-            .add_rules(path_beneath_rules(&plan.devices, device))
+            .add_rules(path_beneath_rules(&device_paths, device))
             .map_err(|why| system(&why))?
             .restrict_self()
             .map_err(|why| system(&why))?;
@@ -61,6 +61,10 @@ impl Confinement for Landlock {
             plan.left_out
                 .iter()
                 .map(|path| format!("{} left out (a floor forbids reading it)", path.display())),
+        );
+        done.notes.extend(
+            gone.iter()
+                .map(|path| format!("{} left out (does not exist here)", path.display())),
         );
         Ok(done)
     }
