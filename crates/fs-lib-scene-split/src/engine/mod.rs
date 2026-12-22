@@ -4,6 +4,6 @@ mod inherited;
 mod listen;
 mod served;
 
-pub use inherited::inherited_handles;
+pub use inherited::{close_inherited, inherited_handles};
 pub use listen::accept_host;
 pub use served::serve;
