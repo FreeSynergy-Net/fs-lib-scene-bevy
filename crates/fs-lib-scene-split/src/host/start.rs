@@ -13,6 +13,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use super::seal::Seal;
+
 /// How long a process whose socket was closed may take to end before it is killed.
 const END_GRACE: Duration = Duration::from_secs(2);
 
@@ -97,6 +99,7 @@ pub(super) fn start(
     runner: &Path,
     graphics: &str,
     limit: Duration,
+    seal: &Seal,
 ) -> io::Result<(Process, UnixStream)> {
     if !runner.is_absolute() {
         return Err(io::Error::new(
@@ -106,8 +109,14 @@ pub(super) fn start(
     }
     let place = Place::new(runtime)?;
     let socket = place.socket();
+    let mut command = Command::new(runner);
+    seal.apply(
+        &mut command,
+        std::env::vars_os()
+            .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?))),
+    );
     let mut process = Process(
-        Command::new(runner)
+        command
             .arg("--socket")
             .arg(&socket)
             .arg("--graphics")

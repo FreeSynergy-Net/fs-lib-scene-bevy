@@ -22,6 +22,11 @@ fn main() -> std::process::ExitCode {
         return ExitCode::from(2);
     }
     let run = || -> Result<(), Box<dyn std::error::Error>> {
+        // Nothing but the three standard handles came with the start: the host closes the rest, or this does not run.
+        let held = fs_lib_scene_split::inherited_handles()?;
+        if !held.is_empty() {
+            return Err(format!("{} handles were inherited from the host", held.len()).into());
+        }
         let stream = fs_lib_scene_split::accept_host(&PathBuf::from(socket), CONNECT_LIMIT)?;
         let engine = fs_lib_scene_bevy::BevyEngine::new(&graphics.to_string_lossy())?;
         fs_lib_scene_split::serve(stream, Box::new(engine))?;

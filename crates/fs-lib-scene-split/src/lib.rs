@@ -51,9 +51,9 @@ mod liar;
 mod listen_tests;
 
 #[cfg(target_os = "linux")]
-pub use engine::{accept_host, serve};
+pub use engine::{accept_host, inherited_handles, serve};
 #[cfg(target_os = "linux")]
-pub use host::{Patience, Remote};
+pub use host::{Patience, Remote, Seal};
 #[cfg(not(target_os = "linux"))]
 pub use unsupported::{Patience, Remote};
 pub use way::{PART, ProcessWay};

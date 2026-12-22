@@ -85,7 +85,13 @@ impl Remote {
         let (runtime, runner) = (runtime.to_owned(), runner.to_owned());
         let graphics = graphics.to_owned();
         Self::spawn(move || {
-            let (process, stream) = start(&runtime, &runner, &graphics, patience.slow)?;
+            let (process, stream) = start(
+                &runtime,
+                &runner,
+                &graphics,
+                patience.slow,
+                &super::seal::Seal::default(),
+            )?;
             let mut client = Client::connect(stream, patience)?;
             client.process = Some(process);
             Ok(client)

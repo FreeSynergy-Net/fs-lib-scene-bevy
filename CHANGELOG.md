@@ -2,6 +2,17 @@
 
 Versions follow ADR 0064 (0.N.x: appending = x, a break = N). No tag is set by the work branch.
 
+## 0.1.1 (unreleased)
+
+Additive: a new crate and a new program; no existing public item changes. Working version, only lightly tested, may change.
+
+- Split mode, after the security review: the host takes only answers from the engine and at most a fixed number of bytes per call, limits the text of an engine error, and `Control.version.protocol` states the RPC level only, no longer one of the scene wire. Shared blocks are copied out (`fs-scene-transport-shm` 0.2.0). Written with AI help (Claude Sonnet 5.5, worker).
+- Split mode: crate `fs-lib-scene-split` (the proxy that is `FrameSource` and `Stage` over a private Unix socket, the engine end, the way `process` of the link plan) and the program `fs-service-scene-runner`. Linux only; elsewhere starting is refused as unsupported. Written with AI help (Claude Sonnet 5.5, worker).
+- Program `fs-service-scene-runner` (final name; the crate-names keyword `fs-service-`): the engine in its own process. It refuses to start when it inherited any handle beyond the three standard ones.
+- The host starts the engine with a cleared environment and an allow-list of names (`Seal`, data; `LD_PRELOAD` and `LD_AUDIT` never pass).
+- Model gate `ModelLimits` (data with floors: file, JSON part, nodes, vertices, images, required extensions): a model is checked before the decoder sees it; a buffer or image that names a `uri` (path, `../`, `file:`, `data:`, address, other source) is refused; `BevyEngine::with_models_limited`.
+- The memory entry of a model has a random 128-bit name and is removed when the model is decoded or its node is gone.
+
 ## 0.1.0
 
 First release of the wrapper. Working version, only lightly tested, may change. A model file is decoded inside the program (no own process yet) and the decoder has no limits on vertices or texture sizes yet: a crafted file can use up the memory or end the program. Use only model files you chose yourself. Written with AI help (Claude Sonnet 5.5, worker).
@@ -13,10 +24,6 @@ First release of the wrapper. Working version, only lightly tested, may change. 
 - Tests: a hand-built glTF quad through port, decoder, engine and fake sink; a model file named by `FS_SCENE_MODEL_FILE` (skipped when unset, never kept in the repository).
 - Not here yet: the `Models` port inside the contract, limits of a model as data (vertices, textures), animation clips, shapes, generated things, physics; the split-mode security review of the decoder (a model file is untrusted input: until then use it only with files the person chose).
 
-- Split mode, after the security review: the host takes only answers from the engine and at most a fixed number of bytes per call, limits the text of an engine error, and `Control.version.protocol` states the RPC level only, no longer one of the scene wire. Shared blocks are copied out (`fs-scene-transport-shm` 0.2.0). Written with AI help (Claude Sonnet 5.5, worker).
-- Auf Deutsch: Zwei-Prozess-Betrieb nach der Sicherheitsprüfung: Der Host nimmt von der Engine nur Antworten an und je Aufruf nur eine feste Menge Bytes, begrenzt den Text eines Engine-Fehlers und nennt in `Control.version` die RPC-Stufe. Der gemeinsame Speicher wird herauskopiert. Mit KI-Hilfe geschrieben (Claude Sonnet 5.5, worker).
-- Split mode: crate `fs-lib-scene-split` (the proxy that is `FrameSource` and `Stage` over a private Unix socket, the engine end, the way `process` of the link plan) and the program `fs-service-scene-runner`. Linux only; elsewhere starting is refused as unsupported. Written with AI help (Claude Sonnet 5.5, worker).
-- Auf Deutsch: Zwei-Prozess-Betrieb: crate `fs-lib-scene-split` (der Stellvertreter, der `FrameSource` und `Stage` über einen privaten Unix-Socket ist, die Engine-Seite, der Weg `process` des Link-Plans) und das Programm `fs-service-scene-runner`. Nur Linux; anderswo wird der Start als nicht unterstützt abgelehnt. Mit KI-Hilfe geschrieben (Claude Sonnet 5.5, worker).
 - `BevyEngine` is also the `Stage` of the contract `scene-stage`: groups, markers, cameras and lights from a scene tree, changes, anchors for labels drawn by the host, picking. Node kinds and fields are objects in registries; anything else is refused. Written with AI help (Claude Sonnet 5.5, worker).
 - Auf Deutsch: `BevyEngine` ist auch die `Stage` des Vertrags `scene-stage`: Gruppen, Marker, Kameras und Lichter aus einem Szenenbaum, Änderungen, Ankerpunkte für Beschriftungen (die der Host zeichnet), Anklicken. Knotenarten und Felder sind Objekte in Registries; alles andere wird abgelehnt. Mit KI-Hilfe geschrieben (Claude Sonnet 5.5, worker).
 
