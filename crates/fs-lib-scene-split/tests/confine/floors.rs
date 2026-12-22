@@ -121,3 +121,18 @@ fn devices(runner: &std::path::Path) {
     let (_, devices, _) = Plan::standard(runner).resolved().expect("resolves");
     assert!(devices.contains(&PathBuf::from("/dev/null")));
 }
+
+/// D2: the report says what a device may be used for, and that is all (least rights, a floor in code).
+pub(super) fn least_device_rights(report: &fs_lib_scene_split::Report) -> Result<(), String> {
+    if report
+        .enforced
+        .iter()
+        .any(|rule| rule.contains("devices read, write and ioctl only"))
+    {
+        Ok(())
+    } else {
+        Err(format!(
+            "the report does not say the least device rights: {report:?}"
+        ))
+    }
+}
