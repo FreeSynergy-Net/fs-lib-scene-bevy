@@ -227,12 +227,15 @@ fn the_proxy_keeps_every_rule_and_refuses_like_the_engine() {
     }
     assert_eq!(broken, Vec::<String>::new());
     let thing = Node::new("scene.thing", "x");
-    assert_eq!(engine.show(&thing).map_err(|r| r.status), Err(501));
+    assert_eq!(engine.show(&thing).map_err(|r| r.status().code()), Err(501));
     engine.show(&sample()).expect("shown");
     let remove = [SceneChange::Remove {
         id: "nobody".into(),
     }];
-    assert_eq!(engine.change(&remove).map_err(|r| r.status), Err(404));
+    assert_eq!(
+        engine.change(&remove).map_err(|r| r.status().code()),
+        Err(404)
+    );
 }
 
 #[test]
@@ -248,7 +251,10 @@ fn a_killed_engine_is_lost() {
     assert!(killed.success());
     let frame = engine.frame(&tick(Vec::new()));
     assert!(matches!(frame, Err(FrameError::Lost(_))), "{frame:?}");
-    assert_eq!(engine.show(&sample()).map_err(|r| r.status), Err(503));
+    assert_eq!(
+        engine.show(&sample()).map_err(|r| r.status().code()),
+        Err(503)
+    );
     assert!(gone(pid), "no zombie is left");
 }
 

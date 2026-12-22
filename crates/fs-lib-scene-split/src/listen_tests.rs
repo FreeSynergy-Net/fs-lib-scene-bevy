@@ -90,7 +90,7 @@ fn a_directory_others_can_enter_is_refused() {
         "",
         Patience::default(),
     );
-    assert_eq!(started.map(|_| ()).map_err(|r| r.status), Err(503));
+    assert_eq!(started.map(|_| ()).map_err(|r| r.status().code()), Err(503));
     std::fs::remove_dir(dir).expect("empty");
 }
 
@@ -100,7 +100,7 @@ fn a_runner_without_an_absolute_path_or_that_ends_at_once_is_unavailable() {
     for runner in ["true", "/bin/false"] {
         let started = Remote::start_in(&dir, std::path::Path::new(runner), "", Patience::default());
         assert_eq!(
-            started.map(|_| ()).map_err(|r| r.status),
+            started.map(|_| ()).map_err(|r| r.status().code()),
             Err(503),
             "{runner}"
         );

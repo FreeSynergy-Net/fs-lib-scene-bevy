@@ -149,7 +149,8 @@ fn a_return_without_results_or_exception_ends_the_line() {
             let refused = Remote::over(host, patience)
                 .map(drop)
                 .expect_err("not an engine");
-            (!refused.detail.contains("is no answer")).then_some((name, refused.detail))
+            (!refused.detail().contains("is no answer"))
+                .then_some((name, refused.detail().to_owned()))
         })
         .collect();
     assert!(taken.is_empty(), "not refused by the gate: {taken:#?}");

@@ -1,7 +1,7 @@
 //! Pattern: Data Mapper – the values of `scene-stage`.
 
 use fs_interfaces::module::{HiddenField, HiddenReason, Refusal, Value};
-use fs_interfaces::object::Node;
+use fs_interfaces::object::{Keyed, Node};
 use fs_interfaces::{common_capnp, formsource_capnp, scene_capnp as wire};
 use fs_kernel_scene_stage::{Anchor, SceneChange, Signal};
 
@@ -244,17 +244,18 @@ pub(crate) fn read_anchors(
 
 /// A refusal as RFC 9457 problem. A stage has no refusal with a conflict, so that member stays unset.
 pub(crate) fn write_problem(mut to: common_capnp::problem::Builder<'_>, from: &Refusal) {
-    to.set_type(format!("{PROBLEM_PREFIX}{}", from.kind).as_str());
-    to.set_status(from.status);
-    to.set_detail(from.detail.as_str());
+    to.set_type(format!("{PROBLEM_PREFIX}{}", from.kind().key()).as_str());
+    to.set_status(from.status().code());
+    to.set_detail(from.detail());
 }
 
 pub(crate) fn read_problem(from: common_capnp::problem::Reader<'_>) -> Result<Refusal, Bad> {
     let kind = text(from.get_type())?;
     let kind = kind.strip_prefix(PROBLEM_PREFIX).unwrap_or(&kind);
-    Ok(Refusal::of(
+    Ok(Refusal::from_wire(
         &masked(kind),
         from.get_status(),
         &masked(&text(from.get_detail())?),
+        None,
     ))
 }

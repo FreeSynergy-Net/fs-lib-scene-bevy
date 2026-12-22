@@ -110,7 +110,7 @@ fn a_bad_swap_set_loses_the_engine() {
             "{fault:?}: {next:?}"
         );
         let shown = remote.show(&Node::new("scene.group", "a"));
-        assert_eq!(shown.map_err(|r| r.status), Err(503), "{fault:?}");
+        assert_eq!(shown.map_err(|r| r.status().code()), Err(503), "{fault:?}");
     }
 }
 
@@ -171,9 +171,12 @@ fn what_is_over_a_limit_is_not_sent() {
     child.values = vec![Value::new("a", &"x".repeat(wire::MAX_TEXT_BYTES as usize)); 64];
     heavy.children = vec![child; 5];
     for scene in [deep, wide, talkative, crowded, heavy] {
-        assert_eq!(remote.show(&scene).map_err(|r| r.status), Err(413));
+        assert_eq!(remote.show(&scene).map_err(|r| r.status().code()), Err(413));
     }
     let many = vec![SceneChange::Remove { id: "a".into() }; wire::MAX_CHANGES as usize + 1];
-    assert_eq!(remote.change(&many).map_err(|r| r.status), Err(413));
+    assert_eq!(
+        remote.change(&many).map_err(|r| r.status().code()),
+        Err(413)
+    );
     assert_eq!(remote.change(&many[..2]), Ok(()), "the line is still there");
 }
