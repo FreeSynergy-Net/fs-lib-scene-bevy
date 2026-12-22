@@ -17,6 +17,8 @@ pub enum Refused {
     },
     /// The memory the plan allows is nothing or more than the floor.
     Memory(u64),
+    /// The process has other threads than the calling one, which a confinement would leave out (thread count found).
+    Threads(usize),
     /// The system refused the request.
     System(String),
 }
@@ -37,12 +39,37 @@ impl fmt::Display for Refused {
                 to,
                 "the confinement plan allows {bytes} bytes of memory, which no plan may"
             ),
+            Self::Threads(n) => write!(
+                to,
+                "{n} threads run; a confinement binds only the calling thread and those it makes later"
+            ),
             Self::System(why) => write!(to, "the system refused the confinement: {why}"),
         }
     }
 }
 
 impl std::error::Error for Refused {}
+
+/// Floor: where people's own files live; a plan reads none of them and no folder above them (decided in code, never read from the
+/// environment, which the host supplies).
+const PRIVATE_ROOTS: [&str; 6] = [
+    "/home",
+    "/root",
+    "/run/user",
+    "/var/home",
+    "/tmp",
+    "/var/tmp",
+];
+
+/// Whether `path` is `/`, is, holds or lies below a private root, or is a `/proc` path other than `/proc/self` and below.
+fn forbidden(path: &Path) -> bool {
+    let private = PRIVATE_ROOTS
+        .iter()
+        .map(Path::new)
+        .any(|root| path.starts_with(root) || root.starts_with(path));
+    let proc = path.starts_with("/proc") && !path.starts_with("/proc/self");
+    !path.is_absolute() || path == Path::new("/") || private || proc
+}
 
 /// Bytes in a gibibyte.
 const GIB: u64 = 1 << 30;
@@ -59,6 +86,8 @@ pub struct Plan {
     /// The lowest confinement level (the system's own number) the plan accepts; below it the start is refused. `None` = best
     /// effort, said out loud in the report (a stricter profile asks for a number, never a weaker one).
     pub minimum: Option<u8>,
+    /// What the plan wanted but a floor forbids (said in the report, never silently dropped).
+    pub left_out: Vec<PathBuf>,
     /// The most memory (bytes of data segment and private writable mappings) the process may hold, set before the engine starts.
     /// Not the whole address space: graphics drivers reserve large virtual ranges.
     pub memory: u64,
@@ -82,32 +111,31 @@ impl Plan {
             "/sys/class/drm",
             "/proc/self",
         ];
+        let (own, left_out) = if forbidden(own_folder) {
+            (None, vec![own_folder.to_path_buf()])
+        } else {
+            (Some(own_folder.to_path_buf()), Vec::new())
+        };
         Self {
-            read: read
-                .iter()
-                .map(PathBuf::from)
-                .chain([own_folder.to_path_buf()])
-                .collect(),
+            read: read.iter().map(PathBuf::from).chain(own).collect(),
             devices: ["/dev/dri", "/dev/null"]
                 .iter()
                 .map(PathBuf::from)
                 .collect(),
             minimum: None,
+            left_out,
             memory: 6 * GIB,
         }
     }
 
-    /// The floors: no path is relative, `/` and the home folder are never read, a device is below `/dev`.
+    /// The floors: no path is relative, `/` and the private roots (`/home`, `/root`, `/run/user`, `/var/home`, `/tmp`, `/var/tmp`,
+    /// and every folder above them) are never read, `/proc` only as `/proc/self`, a device is below `/dev`.
     ///
     /// # Errors
     /// [`Refused::Floor`] naming the first path that breaks one.
     pub fn check(&self) -> Result<(), Refused> {
-        let home = std::env::var_os("HOME").map(PathBuf::from);
         for path in &self.read {
-            let broken = !path.is_absolute()
-                || path == Path::new("/")
-                || home.as_deref().is_some_and(|home| path == home);
-            if broken {
+            if forbidden(path) {
                 return Err(Refused::Floor(path.clone()));
             }
         }

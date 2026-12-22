@@ -22,3 +22,8 @@ async-io.workspace = true
 rustix.workspace = true
 fs-scene-transport-shm.workspace = true
 landlock.workspace = true
+
+# The confinement tests start THIS binary again as the confined child and need its main thread: no test harness (it runs tests on threads).
+[[test]]
+name = "confine"
+harness = false

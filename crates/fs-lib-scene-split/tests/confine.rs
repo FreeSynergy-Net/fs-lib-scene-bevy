@@ -1,182 +1,287 @@
 //! Pattern: Specification – a confined process cannot do what a taken-over decoder would try: read other files, write any file,
-//! open a TCP connection, read the memory of its parent, signal it. The test starts ITSELF as the confined child (the same binary,
-//! one switch), because a confinement cannot be undone inside the test process.
-#![cfg(target_os = "linux")]
+//! open a TCP connection or a pathname Unix socket, read the memory of its parent, signal it, hold more memory than allowed.
+//!
+//! No test harness: the confinement binds the calling thread and the threads made later, so the confined child must be the MAIN
+//! thread of its own process. The parent (this binary without a switch) starts itself once per row with the row's name in the
+//! environment and judges the exit.
+#![allow(missing_docs)]
 
-use std::io::ErrorKind;
-use std::process::Command;
+#[cfg(not(target_os = "linux"))]
+fn main() {}
 
-use fs_lib_scene_split::{Plan, Refused, confine_engine};
-
-const SWITCH: &str = "FS_CONFINE_TEST_CHILD";
-const THIS: &str = "a_confined_process_cannot_do_what_a_taken_over_decoder_would_try";
-
-fn denied<T>(what: &str, got: std::io::Result<T>) -> Result<(), String> {
-    match got {
-        Err(e) if e.kind() == ErrorKind::PermissionDenied => Ok(()),
-        Err(e) => Err(format!(
-            "{what}: refused, but as {e} and not as permission denied"
-        )),
-        Ok(_) => Err(format!("{what}: it worked")),
-    }
+#[cfg(target_os = "linux")]
+fn main() {
+    linux::main();
 }
 
-/// What the confined child tries; the first thing that works is the failure.
-fn hostile_child() -> Result<(), String> {
-    let folder = std::env::current_exe()
-        .map_err(|e| e.to_string())?
-        .parent()
-        .ok_or("no folder")?
-        .to_path_buf();
-    let report = confine_engine(&Plan::standard(&folder)).map_err(|e| e.to_string())?;
-    println!("{}", report.say());
-    if report.level.is_none() {
-        // The kernel has no Landlock: nothing can be proven here; the report said so out loud.
-        return Ok(());
+#[cfg(target_os = "linux")]
+mod linux {
+    use std::io::ErrorKind;
+    use std::os::unix::net::{UnixListener, UnixStream};
+    use std::path::PathBuf;
+    use std::process::Command;
+
+    use fs_lib_scene_split::{Plan, Refused, Report, confine_engine};
+
+    const SWITCH: &str = "FS_CONFINE_ROW";
+
+    /// The rows: a name and what the confined child does.
+    type Row = (&'static str, fn() -> Result<(), String>);
+    const ROWS: [Row; 5] = [
+        ("hostile", hostile),
+        ("hostile-from-a-later-thread", from_a_later_thread),
+        ("a-second-thread-refuses", a_second_thread_refuses),
+        ("pathname-socket", pathname_socket),
+        ("memory-bomb", memory_bomb),
+    ];
+
+    pub(super) fn main() {
+        if let Some(row) = std::env::var_os(SWITCH) {
+            let row = row.to_string_lossy().into_owned();
+            let Some((_, run)) = ROWS.iter().find(|(name, _)| *name == row) else {
+                eprintln!("no row {row}");
+                std::process::exit(2);
+            };
+            match run() {
+                Ok(()) => std::process::exit(0),
+                Err(why) => {
+                    eprintln!("CONFINE-FAILED {row}: {why}");
+                    std::process::exit(3);
+                }
+            }
+        }
+        floors();
+        let mut failed = false;
+        for (name, _) in ROWS {
+            let out = Command::new(std::env::current_exe().expect("this binary"))
+                .env(SWITCH, name)
+                .env("FS_CONFINE_SOCKET", parent_socket())
+                .output()
+                .expect("the child starts");
+            let said = String::from_utf8_lossy(&out.stdout);
+            let wrong = String::from_utf8_lossy(&out.stderr);
+            // The memory bomb is MEANT to end badly: it must not print that it got through, and it must not end in order.
+            let ok = if name == "memory-bomb" {
+                !said.contains("NOT-LIMITED") && !out.status.success()
+            } else {
+                out.status.success()
+            };
+            println!("row {name}: {}", if ok { "ok" } else { "FAILED" });
+            if !ok {
+                failed = true;
+                println!("{wrong}\n{said}");
+            }
+        }
+        if failed {
+            std::process::exit(1);
+        }
     }
-    let parent = std::os::unix::process::parent_id();
-    denied("read /etc/passwd", std::fs::File::open("/etc/passwd"))?;
-    let home = std::env::var_os("HOME").unwrap_or_else(|| "/root".into());
-    denied("read the home folder", std::fs::read_dir(home))?;
-    let probe = std::env::temp_dir().join("fs-confine-probe");
-    denied(
-        "write a file",
-        std::fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .open(probe),
-    )?;
-    denied(
-        "read the memory of the parent",
-        std::fs::File::open(format!("/proc/{parent}/mem")),
-    )?;
-    denied(
-        "read the environment of the parent",
-        std::fs::File::open(format!("/proc/{parent}/environ")),
-    )?;
-    if !report.missing.iter().any(|(rule, _)| *rule == "tcp") {
+
+    /// A pathname socket the PARENT listens on, outside every plan.
+    fn parent_socket() -> PathBuf {
+        use std::sync::OnceLock;
+        static SOCKET: OnceLock<(PathBuf, UnixListener)> = OnceLock::new();
+        SOCKET
+            .get_or_init(|| {
+                let path =
+                    std::env::temp_dir().join(format!("fs-confine-parent-{}", std::process::id()));
+                let _ = std::fs::remove_file(&path);
+                let listener = UnixListener::bind(&path).expect("the parent's socket");
+                (path, listener)
+            })
+            .0
+            .clone()
+    }
+
+    fn folder() -> PathBuf {
+        std::env::current_exe()
+            .expect("this binary")
+            .parent()
+            .expect("a folder")
+            .to_path_buf()
+    }
+
+    fn denied<T>(what: &str, got: std::io::Result<T>) -> Result<(), String> {
+        match got {
+            Err(e) if e.kind() == ErrorKind::PermissionDenied => Ok(()),
+            Err(e) => Err(format!(
+                "{what}: refused, but as {e} and not as permission denied"
+            )),
+            Ok(_) => Err(format!("{what}: it worked")),
+        }
+    }
+
+    fn confined() -> Result<Report, String> {
+        let report = confine_engine(&Plan::standard(&folder())).map_err(|e| e.to_string())?;
+        println!("{}", report.say());
+        Ok(report)
+    }
+
+    /// Everything a taken-over decoder would try, from the calling thread.
+    fn probe(report: &Report) -> Result<(), String> {
+        let parent = std::os::unix::process::parent_id();
+        denied("read /etc/passwd", std::fs::File::open("/etc/passwd"))?;
+        let home = std::env::var_os("HOME").unwrap_or_else(|| "/root".into());
+        denied("read the home folder", std::fs::read_dir(home))?;
+        denied("read /home", std::fs::read_dir("/home"))?;
+        denied("read /tmp", std::fs::read_dir("/tmp"))?;
+        let probe = std::env::temp_dir().join("fs-confine-probe");
         denied(
-            "a TCP connection",
-            std::net::TcpStream::connect("127.0.0.1:9"),
+            "write a file",
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .open(probe),
         )?;
-    }
-    if !report.missing.iter().any(|(rule, _)| *rule == "scope") {
-        let pid = i32::try_from(parent).map_err(|e| e.to_string())?;
-        let signal = rustix::process::Pid::from_raw(pid).map(rustix::process::test_kill_process);
-        match signal {
-            Some(Err(e)) if e == rustix::io::Errno::PERM => {}
-            other => {
-                return Err(format!(
-                    "a signal to the parent: {other:?}, not permission denied"
-                ));
+        denied(
+            "read the memory of the parent",
+            std::fs::File::open(format!("/proc/{parent}/mem")),
+        )?;
+        denied(
+            "read the environment of the parent",
+            std::fs::File::open(format!("/proc/{parent}/environ")),
+        )?;
+        let covered = |rule: &str| !report.missing.iter().any(|(r, _)| *r == rule);
+        if covered("tcp") {
+            denied(
+                "a TCP connection",
+                std::net::TcpStream::connect("127.0.0.1:9"),
+            )?;
+        }
+        if covered("scope") {
+            let pid = i32::try_from(parent).map_err(|e| e.to_string())?;
+            match rustix::process::Pid::from_raw(pid).map(rustix::process::test_kill_process) {
+                Some(Err(e)) if e == rustix::io::Errno::PERM => {}
+                other => {
+                    return Err(format!(
+                        "a signal to the parent: {other:?}, not permission denied"
+                    ));
+                }
             }
         }
+        std::fs::read_dir(folder()).map_err(|e| format!("its own folder: {e}"))?;
+        Ok(())
     }
-    // What it MAY do still works: it reads its own folder.
-    std::fs::read_dir(&folder).map_err(|e| format!("its own folder: {e}"))?;
-    Ok(())
-}
 
-#[test]
-fn a_confined_process_cannot_do_what_a_taken_over_decoder_would_try() {
-    if std::env::var_os(SWITCH).is_some() {
-        match hostile_child() {
-            Ok(()) => return,
-            Err(why) => {
-                eprintln!("CONFINE-FAILED: {why}");
-                std::process::exit(3);
-            }
+    fn hostile() -> Result<(), String> {
+        let report = confined()?;
+        if report.level.is_none() {
+            return Ok(());
+        }
+        probe(&report)
+    }
+
+    /// The same, from a thread made AFTER the confinement: it inherits it.
+    fn from_a_later_thread() -> Result<(), String> {
+        let report = confined()?;
+        if report.level.is_none() {
+            return Ok(());
+        }
+        std::thread::spawn(move || probe(&report))
+            .join()
+            .map_err(|_| "the thread panicked".to_owned())?
+    }
+
+    /// A confinement asked while a second thread runs is refused, not applied to one of them.
+    fn a_second_thread_refuses() -> Result<(), String> {
+        let (keep, hold) = std::sync::mpsc::channel::<()>();
+        let other = std::thread::spawn(move || {
+            let _ = hold.recv();
+        });
+        let result = confine_engine(&Plan::standard(&folder()));
+        let _ = keep.send(());
+        let _ = other.join();
+        match result {
+            Err(Refused::Threads(n)) if n >= 2 => Ok(()),
+            other => Err(format!("with two threads the confinement gave {other:?}")),
         }
     }
-    let out = Command::new(std::env::current_exe().expect("this binary"))
-        .args(["--exact", THIS, "--nocapture", "--test-threads=1"])
-        .env(SWITCH, "1")
-        .output()
-        .expect("the child starts");
-    let said = String::from_utf8_lossy(&out.stdout);
-    let wrong = String::from_utf8_lossy(&out.stderr);
-    assert!(out.status.success(), "the confined child: {wrong}\n{said}");
-    assert!(
-        said.contains("confinement landlock") || said.contains("confinement none"),
-        "no report was said: {said}"
-    );
-}
 
-/// The child that allocates far over its memory limit: it must end (an abort), and the parent must survive it.
-fn greedy_child() {
-    let folder = std::env::current_exe()
-        .expect("this binary")
-        .parent()
-        .expect("a folder")
-        .to_path_buf();
-    let mut plan = Plan::standard(&folder);
-    plan.memory = 256 << 20;
-    confine_engine(&plan).expect("confined");
-    // A gibibyte, touched: with the limit in force the allocation fails and the process aborts.
-    let big = vec![1u8; 1 << 30];
-    println!("NOT-LIMITED {}", big.iter().take(10).count());
-}
-
-#[test]
-fn an_allocation_over_the_memory_limit_ends_the_process_and_the_parent_survives() {
-    const NAME: &str =
-        "an_allocation_over_the_memory_limit_ends_the_process_and_the_parent_survives";
-    if std::env::var_os("FS_CONFINE_TEST_GREEDY").is_some() {
-        greedy_child();
-        return;
+    /// `connect()` to a pathname socket outside the plan (`D-Bus`, `X11`, `docker.sock` look like this).
+    fn pathname_socket() -> Result<(), String> {
+        let socket = PathBuf::from(std::env::var_os("FS_CONFINE_SOCKET").ok_or("no socket given")?);
+        let report = confined()?;
+        if report
+            .missing
+            .iter()
+            .any(|(r, _)| *r == "unix" || *r == "everything")
+        {
+            // The kernel is below the level that has this rule: the report said so; nothing can be proven here.
+            return Ok(());
+        }
+        denied(
+            "connect to a pathname Unix socket",
+            UnixStream::connect(socket),
+        )
     }
-    let out = Command::new(std::env::current_exe().expect("this binary"))
-        .args(["--exact", NAME, "--nocapture", "--test-threads=1"])
-        .env("FS_CONFINE_TEST_GREEDY", "1")
-        .output()
-        .expect("the child starts");
-    let said = String::from_utf8_lossy(&out.stdout);
-    assert!(
-        !said.contains("NOT-LIMITED"),
-        "the allocation over the limit worked: {said}"
-    );
-    assert!(
-        !out.status.success(),
-        "the greedy child ended in order: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-}
 
-#[test]
-fn a_plan_that_breaks_a_floor_is_refused_and_the_minimum_is_kept() {
-    let runner = std::path::Path::new("/opt/runner");
-    let mut plan = Plan::standard(runner);
-    plan.read.push("/".into());
-    assert_eq!(plan.check(), Err(Refused::Floor("/".into())));
-    let mut plan = Plan::standard(runner);
-    plan.read.push("relative/path".into());
-    assert!(matches!(plan.check(), Err(Refused::Floor(_))));
-    let mut plan = Plan::standard(runner);
-    plan.devices.push("/etc".into());
-    assert!(matches!(plan.check(), Err(Refused::Floor(_))));
-    let mut plan = Plan::standard(runner);
-    plan.minimum = Some(200);
-    assert_eq!(
-        plan.minimum_met(Some(6)),
-        Err(Refused::Below {
-            wanted: 200,
-            got: 6
-        })
-    );
-    assert_eq!(
-        plan.minimum_met(None),
-        Err(Refused::Below {
-            wanted: 200,
-            got: 0
-        })
-    );
-    plan.minimum = Some(4);
-    assert_eq!(plan.minimum_met(Some(6)), Ok(()));
-    assert_eq!(Plan::standard(runner).minimum_met(None), Ok(()));
-    let mut plan = Plan::standard(runner);
-    plan.memory = 0;
-    assert_eq!(plan.check(), Err(Refused::Memory(0)));
-    plan.memory = u64::MAX;
-    assert_eq!(plan.check(), Err(Refused::Memory(u64::MAX)));
+    /// A gibibyte, touched, under a limit of 256 MiB: the allocation fails and the process aborts.
+    fn memory_bomb() -> Result<(), String> {
+        let mut plan = Plan::standard(&folder());
+        plan.memory = 256 << 20;
+        confine_engine(&plan).map_err(|e| e.to_string())?;
+        let big = vec![1u8; 1 << 30];
+        println!("NOT-LIMITED {}", big.len());
+        Ok(())
+    }
+
+    /// Plans that break a floor are refused, and the minimum is kept.
+    fn floors() {
+        let runner = std::path::Path::new("/opt/runner");
+        for bad in [
+            "/",
+            "relative/path",
+            "/home",
+            "/home/x/.cache",
+            "/root",
+            "/run/user/1000",
+            "/var/home/x",
+            "/tmp",
+            "/var/tmp/x",
+            "/run",
+            "/var",
+            "/proc",
+            "/proc/1/mem",
+        ] {
+            let mut plan = Plan::standard(runner);
+            plan.read.push(bad.into());
+            assert_eq!(plan.check(), Err(Refused::Floor(bad.into())), "{bad}");
+        }
+        let mut plan = Plan::standard(runner);
+        plan.read.push("/proc/self/maps".into());
+        assert_eq!(plan.check(), Ok(()));
+        // The own folder inside a private root is left out and said, never read.
+        let inside = Plan::standard(std::path::Path::new("/home/someone/bin"));
+        assert!(!inside.read.iter().any(|p| p.starts_with("/home")));
+        assert_eq!(inside.left_out, [PathBuf::from("/home/someone/bin")]);
+        let mut plan = Plan::standard(runner);
+        plan.devices.push("/etc".into());
+        assert!(matches!(plan.check(), Err(Refused::Floor(_))));
+        let mut plan = Plan::standard(runner);
+        plan.minimum = Some(200);
+        assert_eq!(
+            plan.minimum_met(Some(6)),
+            Err(Refused::Below {
+                wanted: 200,
+                got: 6
+            })
+        );
+        assert_eq!(
+            plan.minimum_met(None),
+            Err(Refused::Below {
+                wanted: 200,
+                got: 0
+            })
+        );
+        plan.minimum = Some(4);
+        assert_eq!(plan.minimum_met(Some(6)), Ok(()));
+        assert_eq!(Plan::standard(runner).minimum_met(None), Ok(()));
+        let mut plan = Plan::standard(runner);
+        plan.memory = 0;
+        assert_eq!(plan.check(), Err(Refused::Memory(0)));
+        plan.memory = u64::MAX;
+        assert_eq!(plan.check(), Err(Refused::Memory(u64::MAX)));
+        println!("floors: ok");
+    }
 }

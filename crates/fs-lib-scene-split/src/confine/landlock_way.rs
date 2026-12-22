@@ -12,10 +12,17 @@ use landlock::{
 use super::{Confinement, Plan, Refused, Report};
 
 /// The highest level this way asks for; a lower system gets what it has, said in the report.
-const ASKED: ABI = ABI::V6;
+const ASKED: ABI = ABI::V10;
 /// The levels at which the network and the scope rules begin.
 const NETWORK_FROM: u8 = 4;
 const SCOPE_FROM: u8 = 6;
+const UNIX_FROM: u8 = 9;
+const UDP_FROM: u8 = 10;
+/// What Landlock has no rule for, at any level.
+const NEVER_COVERED: [&str; 2] = [
+    "raw and packet sockets, and creating any new socket (a seccomp filter is the card before the first tag)",
+    "threads that ran before the confinement (refused: the process must have one thread)",
+];
 
 pub(super) struct Landlock;
 
@@ -26,6 +33,10 @@ fn system(why: &impl std::fmt::Display) -> Refused {
 impl Confinement for Landlock {
     fn confine(&self, plan: &Plan) -> Result<Report, Refused> {
         plan.check()?;
+        let running = threads()?;
+        if running != 1 {
+            return Err(Refused::Threads(running));
+        }
         let read = AccessFs::from_read(ASKED);
         let device = AccessFs::from_read(ASKED) | AccessFs::from_write(ASKED);
         let status = Ruleset::default()
@@ -45,7 +56,13 @@ impl Confinement for Landlock {
             LandlockStatus::NotEnabled | LandlockStatus::NotImplemented => None,
         };
         plan.minimum_met(level)?;
-        Ok(report(&status.ruleset, level, status.no_new_privs))
+        let mut done = report(&status.ruleset, level, status.no_new_privs);
+        done.notes.extend(
+            plan.left_out
+                .iter()
+                .map(|path| format!("{} left out (a floor forbids reading it)", path.display())),
+        );
+        Ok(done)
     }
 }
 
@@ -66,12 +83,21 @@ pub(super) fn limit_memory(plan: &Plan) -> Result<String, Refused> {
     Ok(format!("memory: data limited to {soft} bytes"))
 }
 
+/// How many threads this process runs (the entries of `/proc/self/task`).
+fn threads() -> Result<usize, Refused> {
+    std::fs::read_dir("/proc/self/task")
+        .map(Iterator::count)
+        .map_err(|why| system(&why))
+}
+
 fn report(ruleset: &RulesetStatus, level: Option<u8>, no_new_privs: bool) -> Report {
     let mut done = Report {
         way: "landlock",
         level,
         enforced: Vec::new(),
         missing: Vec::new(),
+        not_covered: NEVER_COVERED.to_vec(),
+        notes: Vec::new(),
     };
     let got = level.unwrap_or(0);
     if *ruleset == RulesetStatus::NotEnforced || got == 0 {
@@ -90,6 +116,12 @@ fn report(ruleset: &RulesetStatus, level: Option<u8>, no_new_privs: bool) -> Rep
             "scope: no signal or abstract socket outside the process",
             "scope",
         ),
+        (
+            UNIX_FROM,
+            "files: no connect to a pathname Unix socket",
+            "unix",
+        ),
+        (UDP_FROM, "network: no UDP bind or send", "udp"),
     ];
     for (from, what, short) in rules {
         if got >= from {

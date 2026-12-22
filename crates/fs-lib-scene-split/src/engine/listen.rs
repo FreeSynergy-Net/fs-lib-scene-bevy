@@ -5,10 +5,10 @@ use std::os::fd::AsFd;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use async_io::{Async, Timer};
-use futures::future::{Either, select};
+/// How often the waiting for the host looks again.
+const POLL: Duration = Duration::from_millis(5);
 
 /// `true` if `peer` is the process that started this one, running as the same user.
 fn is_parent(peer: &UnixStream) -> bool {
@@ -37,6 +37,9 @@ fn private(dir: &Path) -> io::Result<()> {
 /// Listen at `path` (mode 0600, in a private directory) until the parent process connects, at most `limit`. Anybody else who
 /// connects is closed at once. After the one connection the socket is removed and nothing listens any more.
 ///
+/// Synchronous on purpose, with no helper thread and no timer thread: the engine confines THIS thread right after (a confinement
+/// holds for the calling thread and the threads it makes later, never for a thread that already runs).
+///
 /// # Errors
 /// The directory is not private, the path exists, or the parent did not connect in time.
 pub fn accept_host(path: &Path, limit: Duration) -> io::Result<UnixStream> {
@@ -48,25 +51,30 @@ pub fn accept_host(path: &Path, limit: Duration) -> io::Result<UnixStream> {
     let listener = UnixListener::bind(path)?;
     // Inside the private directory nobody else can reach the socket before its mode is set.
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
-    let listener = Async::new(listener)?;
-    let accepted = futures::executor::block_on(async {
-        let wait = async {
-            loop {
-                let (stream, _) = listener.accept().await?;
-                if is_parent(stream.get_ref()) {
-                    return stream.into_inner();
+    listener.set_nonblocking(true)?;
+    let end = Instant::now() + limit;
+    let accepted = loop {
+        match listener.accept() {
+            Ok((stream, _)) => {
+                if is_parent(&stream) {
+                    break Ok(stream);
                 }
             }
-        };
-        match select(std::pin::pin!(wait), Timer::after(limit)).await {
-            Either::Left((stream, _)) => stream,
-            Either::Right(_) => Err(io::Error::new(
-                io::ErrorKind::TimedOut,
-                "the host did not connect",
-            )),
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+                if Instant::now() >= end {
+                    break Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        "the host did not connect",
+                    ));
+                }
+                std::thread::sleep(POLL);
+            }
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(e) => break Err(e),
         }
-    });
+    };
     drop(listener);
     let _ = std::fs::remove_file(path);
+    // The stream the parent got is a blocking one for its work (a stream accepted from a non-blocking listener is blocking on Linux).
     accepted
 }
