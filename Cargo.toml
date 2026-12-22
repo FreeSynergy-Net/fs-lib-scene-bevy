@@ -35,6 +35,7 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "tonemapping_luts",
     "zstd_rust",
     "png",
+    "jpeg",
 ] }
 
 # The scene contract (S1), used as it is. Released versions of registry `freesynergy`.
