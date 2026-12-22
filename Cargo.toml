@@ -27,6 +27,8 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "bevy_color",
     "bevy_image",
     "bevy_mesh",
+    "bevy_gltf",
+    "reflect_auto_register",
     "bevy_shader",
     "bevy_window",
     "bevy_post_process",

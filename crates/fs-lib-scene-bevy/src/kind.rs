@@ -5,6 +5,7 @@ mod camera;
 mod group;
 mod light;
 mod marker;
+mod model;
 
 use bevy::prelude::*;
 use fs_interfaces::module::Refusal;
@@ -36,6 +37,7 @@ pub(crate) fn kinds() -> Registry<dyn Spawn> {
         Box::new(marker::Marker),
         Box::new(camera::Eye),
         Box::new(light::Light::new()),
+        Box::new(model::Model),
     ] {
         all.register(one).expect("kind keys are distinct");
     }
