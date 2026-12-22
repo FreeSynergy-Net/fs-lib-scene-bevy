@@ -28,6 +28,8 @@ mod ledger;
 mod look;
 mod mailbox;
 mod model_check;
+mod model_image;
+mod model_judge;
 mod models;
 mod parts;
 mod read;
@@ -39,6 +41,8 @@ mod stage;
 mod mailbox_tests;
 #[cfg(test)]
 mod model_check_tests;
+#[cfg(test)]
+mod model_gate_tests;
 #[cfg(test)]
 mod model_tests;
 #[cfg(test)]

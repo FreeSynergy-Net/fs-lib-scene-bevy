@@ -123,6 +123,8 @@ pub(super) fn start(
             .arg(graphics)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
+            // The engine's own words never reach the host's screen or log: a hostile file that takes it over could print into them.
+            .stderr(Stdio::null())
             .spawn()?,
     );
     let end = Instant::now() + limit;

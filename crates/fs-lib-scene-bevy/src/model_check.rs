@@ -14,10 +14,16 @@ pub(crate) mod floor {
     pub(crate) const NODES: usize = 100_000;
     pub(crate) const VERTICES: u64 = 50_000_000;
     pub(crate) const IMAGES: usize = 1024;
+    pub(crate) const READ: u64 = 1024 * 1024 * 1024;
+    pub(crate) const MESHES: usize = 10_000;
+    pub(crate) const PRIMITIVES: usize = 50_000;
+    pub(crate) const MATERIALS: usize = 10_000;
+    pub(crate) const PIXELS: u64 = 256 * 1024 * 1024;
 }
 
 const GLB_MAGIC: &[u8; 4] = b"glTF";
 const CHUNK_JSON: u32 = 0x4E4F_534A;
+const CHUNK_BIN: u32 = 0x004E_4942;
 const HEAD: usize = 12;
 const CHUNK_HEAD: usize = 8;
 
@@ -34,6 +40,16 @@ pub struct ModelLimits {
     pub vertices: u64,
     /// The most images.
     pub images: usize,
+    /// The most bytes the decoder is asked to read from accessors, every REFERENCE counted (a mesh that is used twice reads twice).
+    pub read: u64,
+    /// The most meshes.
+    pub meshes: usize,
+    /// The most primitives.
+    pub primitives: usize,
+    /// The most materials.
+    pub materials: usize,
+    /// The most pixels over all pictures (width x height, read from the headers).
+    pub pixels: u64,
     /// The glTF extensions the file may REQUIRE (a file that requires another one cannot be shown right: refused).
     pub extensions: Vec<String>,
 }
@@ -46,6 +62,11 @@ impl Default for ModelLimits {
             nodes: 20_000,
             vertices: 20_000_000,
             images: 256,
+            read: 256 * 1024 * 1024,
+            meshes: 2_000,
+            primitives: 10_000,
+            materials: 2_000,
+            pixels: 64 * 1024 * 1024,
             extensions: [
                 "KHR_materials_unlit",
                 "KHR_materials_emissive_strength",
@@ -68,6 +89,11 @@ impl ModelLimits {
         self.nodes = self.nodes.min(floor::NODES);
         self.vertices = self.vertices.min(floor::VERTICES);
         self.images = self.images.min(floor::IMAGES);
+        self.read = self.read.min(floor::READ);
+        self.meshes = self.meshes.min(floor::MESHES);
+        self.primitives = self.primitives.min(floor::PRIMITIVES);
+        self.materials = self.materials.min(floor::MATERIALS);
+        self.pixels = self.pixels.min(floor::PIXELS);
         self
     }
 }
@@ -83,6 +109,8 @@ pub(crate) enum Fault {
     External,
     Extension,
     TooMany,
+    Image,
+    Range,
 }
 
 impl Fault {
@@ -97,6 +125,8 @@ impl Fault {
             Self::External => "model-names-an-outside-source",
             Self::Extension => "model-needs-an-extension-we-do-not-read",
             Self::TooMany => "model-too-many-parts",
+            Self::Image => "model-picture-not-allowed",
+            Self::Range => "model-part-outside-the-file",
         }
     }
 }
@@ -123,48 +153,19 @@ pub(crate) fn inspect(bytes: &[u8], limits: &ModelLimits) -> Result<(), Fault> {
     let from = HEAD + CHUNK_HEAD;
     let json = bytes.get(from..from + size).ok_or(Fault::Cut)?;
     let json: Value = serde_json::from_slice(json).map_err(|_| Fault::NotJson)?;
-    judge(&json, limits)
+    let after = from + size;
+    let bin = match bytes.get(after..after + CHUNK_HEAD) {
+        Some(head) if word(head, 4) == CHUNK_BIN => {
+            let length = usize::try_from(word(head, 0)).map_err(|_| Fault::Cut)?;
+            bytes
+                .get(after + CHUNK_HEAD..after + CHUNK_HEAD + length)
+                .ok_or(Fault::Cut)?
+        }
+        _ => &[],
+    };
+    crate::model_judge::judge(&json, bin, limits)
 }
 
 fn word(bytes: &[u8], at: usize) -> u32 {
     u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
-}
-
-fn list<'a>(json: &'a Value, key: &str) -> &'a [Value] {
-    json.get(key)
-        .and_then(Value::as_array)
-        .map_or(&[], Vec::as_slice)
-}
-
-fn judge(json: &Value, limits: &ModelLimits) -> Result<(), Fault> {
-    // Buffers and images live inside the file; a `uri` (a path, `../`, `file:`, `data:`, an address, another source) is no way in.
-    if list(json, "buffers")
-        .iter()
-        .chain(list(json, "images"))
-        .any(|part| part.get("uri").is_some())
-    {
-        return Err(Fault::External);
-    }
-    if list(json, "buffers").len() > 1 {
-        return Err(Fault::External);
-    }
-    for needed in list(json, "extensionsRequired") {
-        let name = needed.as_str().ok_or(Fault::Extension)?;
-        if !limits.extensions.iter().any(|ok| ok == name) {
-            return Err(Fault::Extension);
-        }
-    }
-    if list(json, "nodes").len() > limits.nodes || list(json, "images").len() > limits.images {
-        return Err(Fault::TooMany);
-    }
-    let elements = list(json, "accessors")
-        .iter()
-        .try_fold(0u64, |sum, one| {
-            sum.checked_add(one.get("count").and_then(Value::as_u64)?)
-        })
-        .ok_or(Fault::TooMany)?;
-    if elements > limits.vertices {
-        return Err(Fault::TooMany);
-    }
-    Ok(())
 }

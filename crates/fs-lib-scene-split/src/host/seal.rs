@@ -1,13 +1,25 @@
 //! Pattern: Allow-list – what the engine process may inherit from the host: a short list of environment names, nothing else.
 //!
 //! The engine parses files it did not write; whatever it inherits, a hostile file that takes it over can use. The list is data:
-//! exact names, or a name ending in `*` for a family (`MESA_*`). A loader variable that injects code (`LD_PRELOAD`, `LD_AUDIT`)
-//! is never in the list and no setting adds it (a floor, not a default).
+//! exact names, or a name ending in `*` for a family (`MESA_*`).
 
 use std::process::Command;
 
 /// Never inherited, whatever the list says.
-const NEVER: [&str; 3] = ["LD_PRELOAD", "LD_AUDIT", "LD_DEBUG_OUTPUT"];
+const NEVER: [&str; 12] = [
+    "LD_PRELOAD",
+    "LD_AUDIT",
+    "LD_DEBUG_OUTPUT",
+    "LD_LIBRARY_PATH",
+    "GLIBC_TUNABLES",
+    "VK_LAYER_PATH",
+    "VK_ADD_LAYER_PATH",
+    "VK_INSTANCE_LAYERS",
+    "VK_DRIVER_FILES",
+    "VK_ICD_FILENAMES",
+    "LIBGL_DRIVERS_PATH",
+    "MESA_LOADER_DRIVER_OVERRIDE",
+];
 
 /// Pattern: Value Object – the names the engine process gets.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -24,12 +36,11 @@ impl Default for Seal {
                 "HOME",
                 "XDG_DATA_HOME",
                 "XDG_DATA_DIRS",
-                "LD_LIBRARY_PATH",
-                "LIBGL_*",
-                "MESA_*",
-                "VK_*",
-                "WGPU_*",
+                "LIBGL_ALWAYS_SOFTWARE",
                 "DRI_PRIME",
+                "WGPU_BACKEND",
+                "WGPU_ADAPTER_NAME",
+                "WGPU_POWER_PREF",
             ]
             .map(String::from)
             .to_vec(),
@@ -79,12 +90,7 @@ mod tests {
     #[test]
     fn only_listed_names_pass_and_loader_injection_never() {
         let seal = Seal::default();
-        for name in [
-            "XDG_RUNTIME_DIR",
-            "MESA_SHADER_CACHE_DIR",
-            "VK_ICD_FILENAMES",
-            "WGPU_BACKEND",
-        ] {
+        for name in ["XDG_RUNTIME_DIR", "WGPU_BACKEND", "DRI_PRIME"] {
             assert!(seal.lets_pass(name), "{name}");
         }
         for name in [
@@ -93,24 +99,32 @@ mod tests {
             "AWS_SECRET_ACCESS_KEY",
             "LD_PRELOAD",
             "LD_AUDIT",
+            "LD_LIBRARY_PATH",
+            "GLIBC_TUNABLES",
+            "VK_LAYER_PATH",
+            "VK_ADD_LAYER_PATH",
+            "VK_INSTANCE_LAYERS",
+            "VK_DRIVER_FILES",
+            "VK_ICD_FILENAMES",
+            "LIBGL_DRIVERS_PATH",
+            "MESA_LOADER_DRIVER_OVERRIDE",
             "MESAX",
-            "vk_x",
         ] {
             assert!(!seal.lets_pass(name), "{name}");
         }
-        assert!(!Seal::of(&["LD_PRELOAD", "X"]).lets_pass("LD_PRELOAD"));
+        assert!(!Seal::of(&["LD_PRELOAD", "VK_LAYER_PATH", "X"]).lets_pass("VK_LAYER_PATH"));
     }
 
     #[test]
     fn the_child_environment_is_cleared_first() {
         let mut command = Command::new("true");
-        let env = [("PATH", "/bin"), ("VK_X", "1"), ("TOKEN", "s")]
+        let env = [("PATH", "/bin"), ("WGPU_BACKEND", "vulkan"), ("TOKEN", "s")]
             .map(|(a, b)| (a.to_owned(), b.to_owned()));
         Seal::default().apply(&mut command, env.into_iter());
         let kept: Vec<_> = command
             .get_envs()
             .filter_map(|(k, v)| v.map(|_| k.to_owned()))
             .collect();
-        assert_eq!(kept, ["VK_X"]);
+        assert_eq!(kept, ["WGPU_BACKEND"]);
     }
 }

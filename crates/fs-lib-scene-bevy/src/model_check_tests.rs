@@ -3,22 +3,29 @@
 use crate::model_check::{Fault, ModelLimits, floor, inspect};
 use crate::models::Held;
 
-fn glb(json: &str) -> Vec<u8> {
+pub(crate) fn glb(json: &str) -> Vec<u8> {
+    with_bin(json, &[0; 8])
+}
+
+pub(crate) fn with_bin(json: &str, bin: &[u8]) -> Vec<u8> {
     let mut json = json.as_bytes().to_vec();
     while !json.len().is_multiple_of(4) {
         json.push(b' ');
     }
-    let total = u32::try_from(20 + json.len()).expect("small");
+    let total = u32::try_from(20 + json.len() + 8 + bin.len()).expect("small");
     let mut out = b"glTF".to_vec();
     out.extend(2u32.to_le_bytes());
     out.extend(total.to_le_bytes());
     out.extend(u32::try_from(json.len()).expect("small").to_le_bytes());
     out.extend(0x4E4F_534Au32.to_le_bytes());
     out.extend(json);
+    out.extend(u32::try_from(bin.len()).expect("small").to_le_bytes());
+    out.extend(0x004E_4942u32.to_le_bytes());
+    out.extend(bin);
     out
 }
 
-const PLAIN: &str = r#"{"asset":{"version":"2.0"},"nodes":[{}],"buffers":[{"byteLength":4}]}"#;
+const PLAIN: &str = r#"{"asset":{"version":"2.0"},"nodes":[{}],"buffers":[{"byteLength":8}]}"#;
 
 #[test]
 fn a_plain_file_passes() {
@@ -108,6 +115,11 @@ fn counts_are_bounded_and_a_setting_never_passes_a_floor() {
         nodes: usize::MAX,
         vertices: u64::MAX,
         images: usize::MAX,
+        read: u64::MAX,
+        meshes: usize::MAX,
+        primitives: usize::MAX,
+        materials: usize::MAX,
+        pixels: u64::MAX,
         ..ModelLimits::default()
     }
     .tightened();
@@ -119,6 +131,22 @@ fn counts_are_bounded_and_a_setting_never_passes_a_floor() {
             floor::NODES,
             floor::VERTICES,
             floor::IMAGES
+        )
+    );
+    assert_eq!(
+        (
+            wide.read,
+            wide.meshes,
+            wide.primitives,
+            wide.materials,
+            wide.pixels
+        ),
+        (
+            floor::READ,
+            floor::MESHES,
+            floor::PRIMITIVES,
+            floor::MATERIALS,
+            floor::PIXELS
         )
     );
 }
