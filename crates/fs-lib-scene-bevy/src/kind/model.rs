@@ -10,7 +10,8 @@ use fs_kernel_scene_stage::refuse;
 use fs_kernel_scene_stage::vocabulary::{field, kind};
 
 use super::{Spawn, child};
-use crate::models::{LARGEST, ModelDir, ModelSource, SOURCE, Unmeasured};
+use crate::model_check::inspect;
+use crate::models::{Held, Limits, ModelDir, ModelSource, SOURCE, Unmeasured};
 use crate::read;
 
 /// Pattern: Proxy – stands for the model until Bevy has decoded it.
@@ -48,24 +49,20 @@ impl Spawn for Model {
             .0
             .glb(identity)
             .ok_or_else(|| refuse::invalid(&format!("model {identity}: not found")))?;
-        if bytes.len() > LARGEST {
-            return Err(refuse::invalid(&format!(
-                "model {identity}: {} bytes is more than {LARGEST}",
-                bytes.len()
-            )));
-        }
-        let name = format!("{}.glb", entity.to_bits());
-        world
-            .resource::<ModelDir>()
-            .0
-            .insert_asset(std::path::Path::new(&name), bytes);
+        let limits = world.resource::<Limits>().0.clone();
+        inspect(&bytes, &limits).map_err(|fault| refuse::invalid(fault.word()))?;
+        // An earlier model of this node goes with its entry; the new one gets a name nobody can guess.
+        world.entity_mut(entity).remove::<Held>();
+        let held = Held::fresh().map_err(|_| refuse::unsupported("models: no random source"))?;
+        let name = held.0.to_string_lossy().into_owned();
+        world.resource::<ModelDir>().0.insert_asset(&held.0, bytes);
         let at = format!("{SOURCE}://{name}");
         let scene = world
             .resource::<AssetServer>()
             .load(GltfAssetLabel::Scene(0).from_asset(at));
         world
             .entity_mut(entity)
-            .insert((WorldAssetRoot(scene), Unmeasured));
+            .insert((WorldAssetRoot(scene), Unmeasured, held));
         Ok(())
     }
 }

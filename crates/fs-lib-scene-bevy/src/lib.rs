@@ -27,6 +27,7 @@ mod kind;
 mod ledger;
 mod look;
 mod mailbox;
+mod model_check;
 mod models;
 mod parts;
 mod read;
@@ -37,10 +38,13 @@ mod stage;
 #[cfg(test)]
 mod mailbox_tests;
 #[cfg(test)]
+mod model_check_tests;
+#[cfg(test)]
 mod model_tests;
 #[cfg(test)]
 mod picture_tests;
 
 pub use engine::{BevyEngine, Waiting};
 pub use fs_scene_transport_shm::{CPU_SHARED, FIELD_SIZE, FIELD_STRIDE};
+pub use model_check::ModelLimits;
 pub use models::Models;

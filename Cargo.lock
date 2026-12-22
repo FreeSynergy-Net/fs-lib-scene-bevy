@@ -2072,7 +2072,9 @@ dependencies = [
  "fs-kernel-scene-frame",
  "fs-kernel-scene-stage",
  "fs-scene-transport-shm",
+ "getrandom 0.3.4",
  "image",
+ "serde_json",
 ]
 
 [[package]]

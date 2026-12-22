@@ -1,11 +1,13 @@
 //! Pattern: Port – where the files of 3D models come from. The engine reads no file and opens no path: the host (or a module
 //! behind it) answers by identity with the bytes of one glTF binary (`.glb`), and the engine decodes them from memory.
 //!
-//! A model file is untrusted input: its size is bounded here by a floor no setting may raise (CLAUDE.md §7a.10). Today the
+//! A model file is untrusted input: its container and counts are bounded by `model_check` with floors no setting may raise (CLAUDE.md §7a.10). Today the
 //! engine decodes it inside the program that holds it (bundled mode, no process of its own); the split mode (own process, own
 //! profile) is the target and its security review comes before V1. Which models exist, who may see them and where they are
 //! stored is the business of the module behind the port, never of the engine.
 
+use std::fmt::Write;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use bevy::asset::io::memory::Dir;
@@ -14,13 +16,11 @@ use bevy::ecs::resource::Resource;
 use bevy::prelude::*;
 use bevy::shape::Aabb3d;
 
+use crate::model_check::ModelLimits;
 use crate::parts::{Extent, corners};
 
 /// Name of the in-memory asset source of the models (`fs-model://<name>.glb`).
 pub(crate) const SOURCE: &str = "fs-model";
-
-/// Floor: the largest model file, in bytes, the engine decodes.
-pub(crate) const LARGEST: usize = 64 * 1024 * 1024;
 
 /// Pattern: Port – the bytes of the model with this identity.
 pub trait Models: Send + Sync {
@@ -31,6 +31,35 @@ pub trait Models: Send + Sync {
 /// The port the engine was given.
 #[derive(Resource, Clone)]
 pub(crate) struct ModelSource(pub(crate) Arc<dyn Models>);
+
+/// The limits a model file is held to.
+#[derive(Resource, Clone)]
+pub(crate) struct Limits(pub(crate) ModelLimits);
+
+/// The name of the memory entry that holds the bytes of this model until it is decoded (random, never the entity).
+#[derive(Component)]
+pub(crate) struct Held(pub(crate) PathBuf);
+
+impl Held {
+    /// A fresh name nobody can guess: 128 bits from the system's random source.
+    pub(crate) fn fresh() -> Result<Self, getrandom::Error> {
+        let mut bits = [0u8; 16];
+        getrandom::fill(&mut bits)?;
+        let name = bits.iter().fold(String::new(), |mut name, byte| {
+            let _ = write!(name, "{byte:02x}");
+            name
+        });
+        Ok(Self(PathBuf::from(format!("{name}.glb"))))
+    }
+}
+
+/// The memory entry goes when its model is decoded or its entity is gone, whichever comes first.
+#[allow(clippy::needless_pass_by_value)] // Bevy hands system parameters over by value.
+pub(crate) fn release(remove: On<Remove<Held>>, held: Query<&Held>, dir: Res<ModelDir>) {
+    if let Ok(held) = held.get(remove.entity) {
+        dir.0.remove_asset(&held.0);
+    }
+}
 
 /// The memory the decoder reads from.
 #[derive(Resource, Clone)]
@@ -73,6 +102,8 @@ pub(crate) fn measure(world: &mut World) -> bool {
             let mut entity = world.entity_mut(model);
             entity.insert(Extent(Aabb3d::new(low.midpoint(high), (high - low) / 2.0)));
             entity.remove::<Unmeasured>();
+            // Decoded: the bytes need not stay in memory (the entry goes with `Held`, see `release`).
+            entity.remove::<Held>();
             any = true;
         }
     }

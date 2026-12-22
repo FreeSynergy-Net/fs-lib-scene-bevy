@@ -15,10 +15,15 @@ impl Furnish for Bare {
 }
 
 /// Pattern: Strategy – the world gets the port of model files.
-pub(crate) struct Given(pub(crate) std::sync::Arc<dyn crate::Models>);
+pub(crate) struct Given(
+    pub(crate) std::sync::Arc<dyn crate::Models>,
+    pub(crate) crate::ModelLimits,
+);
 
 impl Furnish for Given {
     fn furnish(&self, world: &mut World) {
         world.insert_resource(crate::models::ModelSource(self.0.clone()));
+        world.insert_resource(crate::models::Limits(self.1.clone().tightened()));
+        world.add_observer(crate::models::release);
     }
 }

@@ -91,7 +91,19 @@ impl BevyEngine {
         graphics: &str,
         models: std::sync::Arc<dyn crate::Models>,
     ) -> Result<Self, FrameError> {
-        Self::start(graphics, Box::new(crate::furnish::Given(models)))
+        Self::with_models_limited(graphics, models, crate::ModelLimits::default())
+    }
+
+    /// As [`BevyEngine::with_models`], with the limits a model file is held to (every number is held to its floor).
+    ///
+    /// # Errors
+    /// As [`BevyEngine::new`].
+    pub fn with_models_limited(
+        graphics: &str,
+        models: std::sync::Arc<dyn crate::Models>,
+        limits: crate::ModelLimits,
+    ) -> Result<Self, FrameError> {
+        Self::start(graphics, Box::new(crate::furnish::Given(models, limits)))
     }
 
     /// Wait for pictures as long as `waiting` says, instead of the default.
