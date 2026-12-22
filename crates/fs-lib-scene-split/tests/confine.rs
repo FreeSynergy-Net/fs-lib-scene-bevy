@@ -203,7 +203,18 @@ mod linux {
                 }
             }
         }
-        std::fs::read_dir(folder()).map_err(|e| format!("its own folder: {e}"))?;
+        // What it MAY do still works: it reads its own folder, unless the folder lies in a private root (a CI checkout under /home):
+        // then the floors left it out, the report said so, and it is closed like the rest.
+        let left_out = report
+            .notes
+            .iter()
+            .any(|note| note.contains("left out (a floor"));
+        let own = std::fs::read_dir(folder());
+        if left_out {
+            denied("its own folder, which a floor left out", own)?;
+        } else {
+            own.map_err(|e| format!("its own folder: {e}"))?;
+        }
         Ok(())
     }
 
