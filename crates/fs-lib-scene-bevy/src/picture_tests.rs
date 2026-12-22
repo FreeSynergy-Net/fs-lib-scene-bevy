@@ -26,16 +26,13 @@ pub(crate) const HEIGHT: u32 = 720;
 /// Pictures measured for the printed time.
 const TIMED: u32 = 30;
 
-/// How long the test waits for a picture. The Windows runner has no graphics card: its software rasteriser needs more than
-/// the default for one picture of this size. Everywhere else the default is part of what is tested.
+/// How long the tests wait for a picture. They run on a software rasteriser (llvmpipe, WARP) and side by side, so the default
+/// of a graphics card (250 ms) is far too short; the longer budget is what the tests are held against. (The budgets as data per
+/// platform come with the CI profile, card of c7.)
 pub(crate) fn patience() -> Waiting {
-    if cfg!(windows) {
-        Waiting::default()
-            .with_frame(Duration::from_secs(10))
-            .with_first_frame(Duration::from_secs(30))
-    } else {
-        Waiting::default()
-    }
+    Waiting::default()
+        .with_frame(Duration::from_secs(10))
+        .with_first_frame(Duration::from_secs(30))
 }
 
 /// Past the capture of the test harness, which hides the output of a passing test.
