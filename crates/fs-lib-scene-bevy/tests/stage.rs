@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use fs_interfaces::module::{Refusal, Value};
-use fs_interfaces::object::Node;
+use fs_interfaces::object::{Keyed, Node};
 use fs_kernel_scene_frame::{FrameSize, FrameSource, FrameSpec, PixelFormat, SceneInput, Tick};
 use fs_kernel_scene_stage::{Anchor, SceneChange, Signal, Stage};
 use fs_lib_scene_bevy::{BevyEngine, Waiting};
@@ -119,21 +119,21 @@ fn the_stage_keeps_the_contract() {
     with_model.children.push(model.clone());
     let refused = engine.show(&with_model).expect_err("no models yet");
     assert_eq!(
-        (refused.kind.as_str(), refused.status),
+        (refused.kind().key(), refused.status().code()),
         ("unsupported", 501)
     );
     let body = node("scene.marker", "c", &[("scene.body", "moving")]);
     let refused = engine.change(&[put("", body)]).expect_err("no physics");
-    assert_eq!(refused.kind, "unsupported");
+    assert_eq!(refused.kind().key(), "unsupported");
     let broken = node("scene.marker", "a", &[("scene.place", "1 2 3")]);
     let refused = engine
         .change(&[put("", broken)])
         .expect_err("three numbers");
-    assert_eq!((refused.kind.as_str(), refused.status), ("invalid", 422));
+    assert_eq!((refused.kind().key(), refused.status().code()), ("invalid", 422));
     let refused = engine
         .change(&[put("nobody", person("c"))])
         .expect_err("no such parent");
-    assert_eq!((refused.kind.as_str(), refused.status), ("not-found", 404));
+    assert_eq!((refused.kind().key(), refused.status().code()), ("not-found", 404));
     // A node with the identity of the root replaces the root, whatever parent is named.
     engine.change(&[put("a", team(&[]))]).expect("the root");
     assert_eq!(names(&anchors(&mut engine)), Vec::<&str>::new());
@@ -277,7 +277,7 @@ fn judge(
     answer: Result<(), Refusal>,
 ) {
     match answer {
-        Err(refusal) if refusal.kind == "invalid" => {}
+        Err(refusal) if refusal.kind().key() == "invalid" => {}
         Err(refusal) => wrong.push(format!("{what}: {refusal:?}")),
         Ok(()) => {
             let tick = Tick {
