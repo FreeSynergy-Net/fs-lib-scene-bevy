@@ -98,6 +98,9 @@ fn devices(runner: &std::path::Path) {
         "/dev/pts/0",
         "/dev/sda",
         "/dev/random",
+        "/dev/nullb0",
+        "/dev/nvidiafoo",
+        "/dev/driver",
         "/dev/dri/../mem",
     ] {
         let mut plan = Plan::standard(runner);
