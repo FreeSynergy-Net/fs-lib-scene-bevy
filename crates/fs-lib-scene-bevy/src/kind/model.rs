@@ -33,6 +33,7 @@ impl Spawn for Model {
     }
 
     fn update(&self, node: &Node, entity: Entity, world: &mut World) -> Result<(), Refusal> {
+        crate::decoder_confined::may_decode_models()?;
         let Some(identity) = read::given(node, field::MODEL) else {
             return Err(refuse::invalid(&format!(
                 "{} needs the field {}",

@@ -18,6 +18,7 @@
 
 mod control;
 mod core;
+mod decoder_confined;
 mod engine;
 mod export;
 mod field;

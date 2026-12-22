@@ -38,10 +38,13 @@ impl Confinement for Landlock {
             return Err(Refused::Threads(running));
         }
         let read = AccessFs::from_read(ASKED);
-        // Least rights (A4 D2, a floor in code): a device node is read, written and sent ioctl requests; nothing is made, removed,
+        // Least rights (A4 D2, a floor in code): a device node is read (and a device folder listed: the graphics stack finds its card by
+        // listing `/dev/dri`; without ReadDir the confined runner fell back to another renderer and the picture differed), written and sent
+        // ioctl requests; nothing is made, removed,
         // truncated or re-linked beneath it (`from_read | from_write` would grant MakeReg, MakeDir, MakeSym, RemoveFile, RemoveDir,
         // Truncate and Refer under `/dev/dri`).
-        let device = AccessFs::ReadFile | AccessFs::WriteFile | AccessFs::IoctlDev;
+        let device =
+            AccessFs::ReadFile | AccessFs::ReadDir | AccessFs::WriteFile | AccessFs::IoctlDev;
         let status = Ruleset::default()
             .handle_access(AccessFs::from_all(ASKED))
             .and_then(|set| set.handle_access(AccessNet::from_all(ASKED)))
