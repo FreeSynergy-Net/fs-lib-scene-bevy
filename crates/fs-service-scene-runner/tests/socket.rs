@@ -1,4 +1,5 @@
 //! The socket of the runner: mode 0600, one connection, then the runner ends (needs Linux; the runner is started as a real process).
+#![cfg(target_os = "linux")]
 
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::UnixStream;
