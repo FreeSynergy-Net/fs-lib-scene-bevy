@@ -1,6 +1,6 @@
 //! Pattern: Guard – what every reader of foreign data does first: limits, UTF-8, control characters.
 
-use fs_interfaces::scene_capnp;
+use fs_kernel_interfaces::scene_capnp;
 
 /// What was received breaks a rule or a limit of the wire.
 #[derive(Debug, PartialEq, Eq)]

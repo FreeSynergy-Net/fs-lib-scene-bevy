@@ -7,7 +7,7 @@
 use bevy::math::Affine3A;
 use bevy::prelude::*;
 use bevy::shape::{Aabb3d, RayCast3d};
-use fs_interfaces::module::Value;
+use fs_kernel_interfaces::module::Value;
 use fs_kernel_scene_frame::SceneInput;
 use fs_kernel_scene_stage::vocabulary::{field, signal};
 use fs_kernel_scene_stage::{Anchor, Signal};

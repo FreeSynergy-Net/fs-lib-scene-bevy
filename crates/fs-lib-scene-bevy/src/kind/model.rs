@@ -4,8 +4,8 @@
 use bevy::gltf::GltfAssetLabel;
 use bevy::prelude::*;
 use bevy::world_serialization::WorldAssetRoot;
-use fs_interfaces::module::Refusal;
-use fs_interfaces::object::{Keyed, Node};
+use fs_kernel_interfaces::module::Refusal;
+use fs_kernel_interfaces::object::{Keyed, Node};
 use fs_kernel_scene_stage::refuse;
 use fs_kernel_scene_stage::vocabulary::{field, kind};
 

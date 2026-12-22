@@ -16,7 +16,7 @@ use std::task::{Context, Poll, ready};
 use async_io::Async;
 use capnp::message::ReaderOptions;
 use capnp_rpc::{rpc_twoparty_capnp::Side, twoparty};
-use fs_interfaces::scene_capnp;
+use fs_kernel_interfaces::scene_capnp;
 use futures::{AsyncRead, AsyncWrite};
 use rustix::net::{
     RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, ReturnFlags, SendAncillaryBuffer,

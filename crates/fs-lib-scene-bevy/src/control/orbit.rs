@@ -3,7 +3,7 @@
 use std::f32::consts::FRAC_PI_2;
 
 use bevy::prelude::*;
-use fs_interfaces::object::Keyed;
+use fs_kernel_interfaces::object::Keyed;
 use fs_kernel_scene_frame::SceneInput;
 
 use super::{Control, Moves, ORBIT};

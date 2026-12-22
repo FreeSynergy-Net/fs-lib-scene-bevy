@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use fs_interfaces::module::Value;
-use fs_interfaces::object::{LinkPlan, Node, Registry, Way};
+use fs_kernel_interfaces::module::Value;
+use fs_kernel_interfaces::object::{LinkPlan, Node, Registry, Way};
 use fs_kernel_scene_frame::conformance::source_rules;
 use fs_kernel_scene_frame::{
     FrameError, FrameSize, FrameSource, FrameSpec, PixelFormat, Reach, SceneInput, Tick,

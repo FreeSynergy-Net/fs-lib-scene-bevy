@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use fs_interfaces::scene_capnp as wire;
+use fs_kernel_interfaces::scene_capnp as wire;
 use fs_kernel_scene_frame::{
     BufferIndex, DeviceKey, FrameError, FrameReady, FrameSeq, FrameSize, FrameSpec, PixelFormat,
     Reach, SceneInput, Tick, TransportId, TransportOffer,

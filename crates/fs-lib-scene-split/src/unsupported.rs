@@ -4,8 +4,8 @@ use std::convert::Infallible;
 use std::path::Path;
 use std::time::Duration;
 
-use fs_interfaces::module::Refusal;
-use fs_interfaces::object::Node;
+use fs_kernel_interfaces::module::Refusal;
+use fs_kernel_interfaces::object::Node;
 use fs_kernel_scene_frame::{
     BufferIndex, FrameError, FrameReady, FrameSource, FrameSpec, SwapSet, Tick, TransportOffer,
 };

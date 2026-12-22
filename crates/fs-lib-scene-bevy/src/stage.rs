@@ -10,8 +10,8 @@ mod span;
 use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::prelude::*;
-use fs_interfaces::module::Refusal;
-use fs_interfaces::object::{Node, Registry};
+use fs_kernel_interfaces::module::Refusal;
+use fs_kernel_interfaces::object::{Node, Registry};
 use fs_kernel_scene_stage::vocabulary::field;
 use fs_kernel_scene_stage::{SceneChange, refuse};
 

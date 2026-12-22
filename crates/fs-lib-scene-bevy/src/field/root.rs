@@ -2,8 +2,8 @@
 //! the stage reads them from the root only.
 
 use bevy::prelude::*;
-use fs_interfaces::module::Refusal;
-use fs_interfaces::object::Keyed;
+use fs_kernel_interfaces::module::Refusal;
+use fs_kernel_interfaces::object::Keyed;
 use fs_kernel_scene_stage::vocabulary::field;
 
 use super::Field;

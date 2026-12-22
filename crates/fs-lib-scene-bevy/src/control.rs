@@ -5,7 +5,7 @@ mod none;
 mod orbit;
 
 use bevy::prelude::*;
-use fs_interfaces::object::{Keyed, Registry};
+use fs_kernel_interfaces::object::{Keyed, Registry};
 use fs_kernel_scene_frame::SceneInput;
 
 use crate::parts::DefaultCamera;

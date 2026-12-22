@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use bevy::asset::{Assets, RenderAssetUsages};
 use bevy::image::Image;
 use bevy::render::render_resource::TextureFormat;
-use fs_interfaces::object::Keyed;
+use fs_kernel_interfaces::object::Keyed;
 use fs_kernel_scene_frame::{
     BufferIndex, BufferTicket, FrameError, FrameSpec, FrameTransport, RawOsHandle, Reach,
     TransportId, TransportOffer,

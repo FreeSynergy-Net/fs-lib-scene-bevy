@@ -14,7 +14,7 @@ fs-lib-scene-split = { path = "../fs-lib-scene-split", version = "0.1.0", regist
 rustix.workspace = true
 
 [dev-dependencies]
-fs-interfaces.workspace = true
+fs-kernel-interfaces.workspace = true
 fs-kernel-scene-frame.workspace = true
 fs-kernel-scene-stage.workspace = true
 fs-scene-transport-shm.workspace = true

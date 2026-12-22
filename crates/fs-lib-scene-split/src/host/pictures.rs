@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use fs_interfaces::scene_capnp::{self as wire, engine};
+use fs_kernel_interfaces::scene_capnp::{self as wire, engine};
 use fs_kernel_scene_frame::{
     BufferIndex, FrameError, FrameReady, FrameSpec, SwapSet, Tick, TransportId, TransportOffer,
 };

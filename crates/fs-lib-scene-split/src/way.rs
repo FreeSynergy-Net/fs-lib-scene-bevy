@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use fs_interfaces::object::{Keyed, PROCESS, Reply, Way};
+use fs_kernel_interfaces::object::{Keyed, PROCESS, Reply, Way};
 use fs_kernel_scene_stage::refuse;
 
 use crate::{Remote, SceneEngine};

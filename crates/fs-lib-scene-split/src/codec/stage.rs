@@ -1,8 +1,8 @@
 //! Pattern: Data Mapper – the values of `scene-stage`.
 
-use fs_interfaces::module::{HiddenField, HiddenReason, Refusal, Value};
-use fs_interfaces::object::{Keyed, Node};
-use fs_interfaces::{common_capnp, formsource_capnp, scene_capnp as wire};
+use fs_kernel_interfaces::module::{HiddenField, HiddenReason, Refusal, Value};
+use fs_kernel_interfaces::object::{Keyed, Node};
+use fs_kernel_interfaces::{common_capnp, formsource_capnp, scene_capnp as wire};
 use fs_kernel_scene_stage::{Anchor, SceneChange, Signal};
 
 use super::{Bad, count, masked, text, within};

@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use bevy::math::Vec3;
-use fs_interfaces::module::Refusal;
-use fs_interfaces::object::Node;
+use fs_kernel_interfaces::module::Refusal;
+use fs_kernel_interfaces::object::Node;
 use fs_kernel_scene_stage::refuse;
 use fs_kernel_scene_stage::vocabulary::field;
 

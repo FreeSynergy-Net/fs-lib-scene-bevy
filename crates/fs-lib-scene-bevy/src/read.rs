@@ -1,8 +1,8 @@
 //! Pattern: Value Object – the numbers of a scene field: decimal text separated by spaces.
 
 use bevy::color::Color;
-use fs_interfaces::module::{Refusal, Value};
-use fs_interfaces::object::Node;
+use fs_kernel_interfaces::module::{Refusal, Value};
+use fs_kernel_interfaces::object::Node;
 use fs_kernel_scene_stage::refuse;
 
 /// The text of the field `path` of `node`.

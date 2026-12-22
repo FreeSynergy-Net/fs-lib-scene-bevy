@@ -1,8 +1,8 @@
 //! Pattern: Remote Proxy – the `Stage` half of a connection.
 
-use fs_interfaces::module::Refusal;
-use fs_interfaces::object::Node;
-use fs_interfaces::scene_capnp::{self as wire};
+use fs_kernel_interfaces::module::Refusal;
+use fs_kernel_interfaces::object::Node;
+use fs_kernel_interfaces::scene_capnp::{self as wire};
 use fs_kernel_scene_stage::{Anchor, SceneChange, Signal, refuse};
 
 use super::client::{Client, Gone, bad, rpc};

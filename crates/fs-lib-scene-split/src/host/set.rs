@@ -2,7 +2,7 @@
 
 use std::os::fd::{IntoRawFd, OwnedFd};
 
-use fs_interfaces::scene_capnp::{self as wire};
+use fs_kernel_interfaces::scene_capnp::{self as wire};
 use fs_kernel_scene_frame::{
     BufferTicket, FrameSpec, RawOsHandle, SwapSet, TransportId, TransportOffer,
 };

@@ -4,7 +4,7 @@ pub(crate) mod cpu_shared;
 
 use std::time::{Duration, Instant};
 
-use fs_interfaces::object::Registry;
+use fs_kernel_interfaces::object::Registry;
 use fs_kernel_scene_frame::{BufferIndex, BufferTicket, FrameError, FrameSpec, FrameTransport};
 
 use crate::headless::Headless;

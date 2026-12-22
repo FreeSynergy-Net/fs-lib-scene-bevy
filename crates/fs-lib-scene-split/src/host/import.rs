@@ -4,7 +4,7 @@
 
 use std::os::fd::OwnedFd;
 
-use fs_interfaces::object::{Keyed, Registry};
+use fs_kernel_interfaces::object::{Keyed, Registry};
 use fs_kernel_scene_frame::{BufferTicket, FrameSpec, PixelFormat};
 use fs_scene_transport_shm::{CPU_SHARED, FIELD_SIZE, FIELD_STRIDE, Rows};
 use rustix::fs::{FileType, SealFlags, fcntl_get_seals, fstat};

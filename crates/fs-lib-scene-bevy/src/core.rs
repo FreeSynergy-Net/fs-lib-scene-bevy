@@ -2,8 +2,8 @@
 
 use std::time::{Duration, Instant};
 
-use fs_interfaces::module::Refusal;
-use fs_interfaces::object::{Node, Registry};
+use fs_kernel_interfaces::module::Refusal;
+use fs_kernel_interfaces::object::{Node, Registry};
 use fs_kernel_scene_frame::{
     BufferIndex, FrameError, FrameReady, FrameSpec, FrameTransport, PixelFormat, SwapSet, Tick,
     TransportOffer, pick_transport,

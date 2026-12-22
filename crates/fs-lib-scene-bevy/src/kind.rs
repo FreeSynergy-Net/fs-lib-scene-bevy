@@ -8,8 +8,8 @@ mod marker;
 mod model;
 
 use bevy::prelude::*;
-use fs_interfaces::module::Refusal;
-use fs_interfaces::object::{Keyed, Node, Registry};
+use fs_kernel_interfaces::module::Refusal;
+use fs_kernel_interfaces::object::{Keyed, Node, Registry};
 
 /// Pattern: Abstract Factory (in a Registry) – one node kind, keyed by its name.
 #[allow(clippy::result_large_err)]

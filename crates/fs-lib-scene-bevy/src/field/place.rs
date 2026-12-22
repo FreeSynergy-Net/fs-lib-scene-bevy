@@ -1,8 +1,8 @@
 //! Pattern: Strategy – `scene.place`: translation, rotation (quaternion) and scale relative to the parent.
 
 use bevy::prelude::*;
-use fs_interfaces::module::Refusal;
-use fs_interfaces::object::Keyed;
+use fs_kernel_interfaces::module::Refusal;
+use fs_kernel_interfaces::object::Keyed;
 use fs_kernel_scene_stage::refuse;
 use fs_kernel_scene_stage::vocabulary::field;
 

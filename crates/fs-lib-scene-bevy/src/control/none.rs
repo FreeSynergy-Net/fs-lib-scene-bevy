@@ -1,7 +1,7 @@
 //! Pattern: Null Object – `none`: only the module places the camera.
 
 use bevy::prelude::*;
-use fs_interfaces::object::Keyed;
+use fs_kernel_interfaces::object::Keyed;
 use fs_kernel_scene_frame::SceneInput;
 
 use super::{Control, Moves};

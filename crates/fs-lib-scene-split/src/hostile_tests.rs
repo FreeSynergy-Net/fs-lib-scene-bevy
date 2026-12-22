@@ -4,9 +4,9 @@
 use std::os::unix::net::UnixStream;
 use std::time::Duration;
 
-use fs_interfaces::module::Value;
-use fs_interfaces::object::Node;
-use fs_interfaces::scene_capnp as wire;
+use fs_kernel_interfaces::module::Value;
+use fs_kernel_interfaces::object::Node;
+use fs_kernel_interfaces::scene_capnp as wire;
 use fs_kernel_scene_frame::{
     FrameError, FrameSize, FrameSource, FrameSpec, PixelFormat, Reach, SwapSet, Tick,
     TransportOffer,

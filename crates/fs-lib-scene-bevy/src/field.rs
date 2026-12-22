@@ -5,8 +5,8 @@ mod place;
 mod root;
 
 use bevy::prelude::*;
-use fs_interfaces::module::Refusal;
-use fs_interfaces::object::{Keyed, Registry};
+use fs_kernel_interfaces::module::Refusal;
+use fs_kernel_interfaces::object::{Keyed, Registry};
 
 /// Pattern: Strategy (in a Registry) – one field any node may carry.
 #[allow(clippy::result_large_err)]

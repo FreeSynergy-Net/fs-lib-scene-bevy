@@ -13,8 +13,8 @@ use std::time::Duration;
 
 use async_io::Timer;
 use capnp_rpc::{RpcSystem, rpc_twoparty_capnp::Side};
-use fs_interfaces::common_capnp::control;
-use fs_interfaces::scene_capnp::{self as wire, engine};
+use fs_kernel_interfaces::common_capnp::control;
+use fs_kernel_interfaces::scene_capnp::{self as wire, engine};
 use fs_kernel_scene_frame::{Reach, TransportOffer};
 use fs_kernel_scene_stage::{Anchor, Signal};
 use futures::executor::LocalPool;

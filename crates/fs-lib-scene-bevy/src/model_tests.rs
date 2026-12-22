@@ -65,8 +65,8 @@ impl crate::Models for OneModel {
 
 /// Show one model through the whole way (port, decoder, engine, fake sink) and return the picture.
 fn picture_of(glb: Vec<u8>) -> Vec<u8> {
-    use fs_interfaces::module::Value;
-    use fs_interfaces::object::Node;
+    use fs_kernel_interfaces::module::Value;
+    use fs_kernel_interfaces::object::Node;
     use fs_kernel_scene_stage::Stage;
 
     let mut engine = BevyEngine::with_models("", std::sync::Arc::new(OneModel(glb)))

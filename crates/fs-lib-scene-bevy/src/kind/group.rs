@@ -1,8 +1,8 @@
 //! Pattern: Composite – `scene.group`: only holds (and places) its children.
 
 use bevy::prelude::*;
-use fs_interfaces::module::Refusal;
-use fs_interfaces::object::{Keyed, Node};
+use fs_kernel_interfaces::module::Refusal;
+use fs_kernel_interfaces::object::{Keyed, Node};
 use fs_kernel_scene_stage::vocabulary::kind;
 
 use super::{Spawn, child};

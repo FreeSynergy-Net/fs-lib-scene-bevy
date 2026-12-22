@@ -3,8 +3,8 @@
 
 use std::time::Duration;
 
-use fs_interfaces::module::{Refusal, Value};
-use fs_interfaces::object::{Keyed, Node};
+use fs_kernel_interfaces::module::{Refusal, Value};
+use fs_kernel_interfaces::object::{Keyed, Node};
 use fs_kernel_scene_frame::{FrameSize, FrameSource, FrameSpec, PixelFormat, SceneInput, Tick};
 use fs_kernel_scene_stage::{Anchor, SceneChange, Signal, Stage};
 use fs_lib_scene_bevy::{BevyEngine, Waiting};

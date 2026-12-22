@@ -10,7 +10,7 @@ publish.workspace = true
 
 # No Bevy here: a host that uses the process way does not load the engine.
 [dependencies]
-fs-interfaces.workspace = true
+fs-kernel-interfaces.workspace = true
 fs-kernel-scene-frame.workspace = true
 fs-kernel-scene-stage.workspace = true
 
