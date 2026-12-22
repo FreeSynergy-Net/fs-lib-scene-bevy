@@ -25,6 +25,7 @@ mod furnish;
 mod headless;
 mod kind;
 mod ledger;
+mod look;
 mod mailbox;
 mod models;
 mod parts;
@@ -35,6 +36,8 @@ mod stage;
 
 #[cfg(test)]
 mod mailbox_tests;
+#[cfg(test)]
+mod model_tests;
 #[cfg(test)]
 mod picture_tests;
 

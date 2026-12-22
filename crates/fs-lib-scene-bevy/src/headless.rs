@@ -77,6 +77,7 @@ impl Headless {
             .map(|way| Controlled(way.take(eye, Vec3::ZERO)));
         let mut camera = app.world_mut().spawn((
             Camera3d::default(),
+            crate::look::EXPOSURE,
             Transform::from_translation(eye).looking_at(Vec3::ZERO, Vec3::Y),
             DefaultCamera::default(),
         ));

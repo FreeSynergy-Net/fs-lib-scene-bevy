@@ -145,7 +145,12 @@ impl Core {
             .outlet
             .deliver(&mut self.engine, buffer, delta, deadline)?;
         self.seen = Snapshot::take(self.engine.world_mut());
-        Ok(stream.ledger.announce(buffer, delta))
+        let announced = stream.ledger.announce(buffer, delta);
+        // A model decoded in the background has a room now: frame it from the next picture on.
+        if crate::models::measure(self.engine.world_mut()) {
+            self.look();
+        }
+        Ok(announced)
     }
 
     pub(crate) fn release(&mut self, buffer: BufferIndex) {

@@ -26,7 +26,9 @@ impl Spawn for Eye {
 
     fn spawn(&self, _: &Node, parent: Entity, world: &mut World) -> Result<Entity, Refusal> {
         let entity = child(parent, world);
-        world.entity_mut(entity).insert(Camera3d::default());
+        world
+            .entity_mut(entity)
+            .insert((Camera3d::default(), crate::look::EXPOSURE));
         Ok(entity)
     }
 

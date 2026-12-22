@@ -8,7 +8,12 @@
 use std::sync::Arc;
 
 use bevy::asset::io::memory::Dir;
+use bevy::camera::primitives::Aabb;
 use bevy::ecs::resource::Resource;
+use bevy::prelude::*;
+use bevy::shape::Aabb3d;
+
+use crate::parts::{Extent, corners};
 
 /// Name of the in-memory asset source of the models (`fs-model://<name>.glb`).
 pub(crate) const SOURCE: &str = "fs-model";
@@ -29,3 +34,46 @@ pub(crate) struct ModelSource(pub(crate) Arc<dyn Models>);
 /// The memory the decoder reads from.
 #[derive(Resource, Clone)]
 pub(crate) struct ModelDir(pub(crate) Dir);
+
+/// A model that has no room yet: Bevy decodes the file in the background, so the room is known only some pictures later.
+#[derive(Component)]
+pub(crate) struct Unmeasured;
+
+/// Gives every decoded model the room its meshes take, in the model's own coordinates, so the engine can frame it and a
+/// press can hit it. Returns whether any model was measured (the caller then looks at the tree again).
+pub(crate) fn measure(world: &mut World) -> bool {
+    let mut waiting = world.query_filtered::<Entity, With<Unmeasured>>();
+    let models: Vec<Entity> = waiting.iter(world).collect();
+    let mut any = false;
+    for model in models {
+        let Some(own) = world.get::<GlobalTransform>(model).copied() else {
+            continue;
+        };
+        let back = own.affine().inverse();
+        let mut low_high: Option<(Vec3, Vec3)> = None;
+        let mut open = vec![model];
+        while let Some(entity) = open.pop() {
+            if let (Some(aabb), Some(at)) = (
+                world.get::<Aabb>(entity),
+                world.get::<GlobalTransform>(entity),
+            ) {
+                let room = Aabb3d::new(Vec3::from(aabb.center), Vec3::from(aabb.half_extents));
+                for corner in corners(&room, at) {
+                    let local = back.transform_point3(corner);
+                    let (low, high) = low_high.unwrap_or((local, local));
+                    low_high = Some((low.min(local), high.max(local)));
+                }
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                open.extend(children.iter());
+            }
+        }
+        if let Some((low, high)) = low_high {
+            let mut entity = world.entity_mut(model);
+            entity.insert(Extent(Aabb3d::new(low.midpoint(high), (high - low) / 2.0)));
+            entity.remove::<Unmeasured>();
+            any = true;
+        }
+    }
+    any
+}

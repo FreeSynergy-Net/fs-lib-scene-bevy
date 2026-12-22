@@ -10,7 +10,7 @@ use fs_kernel_scene_stage::refuse;
 use fs_kernel_scene_stage::vocabulary::{field, kind};
 
 use super::{Spawn, child};
-use crate::models::{LARGEST, ModelDir, ModelSource, SOURCE};
+use crate::models::{LARGEST, ModelDir, ModelSource, SOURCE, Unmeasured};
 use crate::read;
 
 /// Pattern: Proxy – stands for the model until Bevy has decoded it.
@@ -63,7 +63,9 @@ impl Spawn for Model {
         let scene = world
             .resource::<AssetServer>()
             .load(GltfAssetLabel::Scene(0).from_asset(at));
-        world.entity_mut(entity).insert(WorldAssetRoot(scene));
+        world
+            .entity_mut(entity)
+            .insert((WorldAssetRoot(scene), Unmeasured));
         Ok(())
     }
 }
