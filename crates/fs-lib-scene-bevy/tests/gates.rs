@@ -25,11 +25,11 @@ fn tree(extra: &[&str]) -> String {
     String::from_utf8(output.stdout).expect("cargo tree output is not UTF-8")
 }
 
-/// True for a forbidden crate and for its sub-crates (`bevy_ui_render`).
+/// True for a forbidden crate and for its sub-crates (`bevy_ui_render`, `egui-winit`): the name goes on with `_` or `-`.
 fn is_forbidden(name: &str) -> bool {
     FORBIDDEN.iter().any(|f| {
         name.strip_prefix(f)
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with('_'))
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(['_', '-']))
     })
 }
 
@@ -73,10 +73,16 @@ fn no_window_and_no_gui_from_the_engine() {
 
 #[test]
 fn the_gates_can_fail() {
-    let list = "bevy v0.20.1\nbevy_ui_render v0.20.1\nbevy_winit v0.20.1\nbevy_uix v1.0.0\nwinit v0.30.0\negui_wgpu v0.30.0\nwinitx v1.0.0\n";
+    let list = "bevy v0.20.1\nbevy_ui_render v0.20.1\nbevy_winit v0.20.1\nbevy_uix v1.0.0\nwinit v0.30.0\negui-wgpu v0.30.0\negui-winit v0.30.0\nwinitx v1.0.0\n";
     assert_eq!(
         forbidden_in(list),
-        ["bevy_ui_render", "bevy_winit", "winit", "egui_wgpu"]
+        [
+            "bevy_ui_render",
+            "bevy_winit",
+            "winit",
+            "egui-wgpu",
+            "egui-winit"
+        ]
     );
     let list = "0fs-lib-scene-bevy v0.1.0\n1bevy v0.20.1\n0other v0.1.0\n1bevy_ecs v0.20.1\n";
     assert_eq!(members_naming_bevy(list), [WRAPPER, "other"]);
