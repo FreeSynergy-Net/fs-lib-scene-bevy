@@ -223,6 +223,16 @@ mod linux {
         if report.level.is_none() {
             return Ok(());
         }
+        // D2: the report says what a device may be used for, and that is all (least rights, a floor in code).
+        if !report
+            .enforced
+            .iter()
+            .any(|rule| rule.contains("devices read, write and ioctl only"))
+        {
+            return Err(format!(
+                "the report does not say the least device rights: {report:?}"
+            ));
+        }
         probe(&report)
     }
 

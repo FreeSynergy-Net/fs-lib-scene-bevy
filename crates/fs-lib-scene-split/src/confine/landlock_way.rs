@@ -38,7 +38,10 @@ impl Confinement for Landlock {
             return Err(Refused::Threads(running));
         }
         let read = AccessFs::from_read(ASKED);
-        let device = AccessFs::from_read(ASKED) | AccessFs::from_write(ASKED);
+        // Least rights (A4 D2, a floor in code): a device node is read, written and sent ioctl requests; nothing is made, removed,
+        // truncated or re-linked beneath it (`from_read | from_write` would grant MakeReg, MakeDir, MakeSym, RemoveFile, RemoveDir,
+        // Truncate and Refer under `/dev/dri`).
+        let device = AccessFs::ReadFile | AccessFs::WriteFile | AccessFs::IoctlDev;
         let status = Ruleset::default()
             .handle_access(AccessFs::from_all(ASKED))
             .and_then(|set| set.handle_access(AccessNet::from_all(ASKED)))
@@ -112,7 +115,7 @@ fn report(ruleset: &RulesetStatus, level: Option<u8>, no_new_privs: bool) -> Rep
         return done;
     }
     done.enforced
-        .push("files: read-only, devices as listed".into());
+        .push("files: read-only; devices read, write and ioctl only (nothing made, removed, truncated or re-linked)".into());
     let rules = [
         (NETWORK_FROM, "network: no TCP bind or connect", "tcp"),
         (

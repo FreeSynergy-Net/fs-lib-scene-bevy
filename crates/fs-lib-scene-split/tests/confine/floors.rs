@@ -52,9 +52,7 @@ pub(super) fn floors() {
     plan.read.push("/usr/definitely-not-here".into());
     let (_, _, gone) = plan.resolved().expect("resolves");
     assert!(gone.contains(&PathBuf::from("/usr/definitely-not-here")));
-    let mut plan = Plan::standard(runner);
-    plan.devices.push("/etc".into());
-    assert!(matches!(plan.check(), Err(Refused::Floor(_))));
+    devices(runner);
     let mut plan = Plan::standard(runner);
     plan.minimum = Some(200);
     assert_eq!(
@@ -79,4 +77,44 @@ pub(super) fn floors() {
     assert_eq!(plan.check(), Err(Refused::Memory(0)));
     plan.memory = u64::MAX;
     assert_eq!(plan.check(), Err(Refused::Memory(u64::MAX)));
+}
+
+/// Devices are an allow-list with a deny floor, and a resolved device is still a character device or a folder.
+fn devices(runner: &std::path::Path) {
+    // Devices are an allow-list with a deny floor (A4 D1, A3).
+    for bad in [
+        "/etc",
+        "/dev",
+        "/dev/shm",
+        "/dev/shm/x",
+        "/dev/mqueue",
+        "/dev/hugepages",
+        "/dev/mem",
+        "/dev/kmem",
+        "/dev/port",
+        "/dev/uinput",
+        "/dev/input/event0",
+        "/dev/tty0",
+        "/dev/pts/0",
+        "/dev/sda",
+        "/dev/random",
+        "/dev/dri/../mem",
+    ] {
+        let mut plan = Plan::standard(runner);
+        plan.devices.push(bad.into());
+        assert_eq!(plan.check(), Err(Refused::Floor(bad.into())), "{bad}");
+    }
+    for good in [
+        "/dev/dri/renderD128",
+        "/dev/nvidia0",
+        "/dev/nvidiactl",
+        "/dev/nvidia-uvm",
+    ] {
+        let mut plan = Plan::standard(runner);
+        plan.devices.push(good.into());
+        assert_eq!(plan.check(), Ok(()), "{good}");
+    }
+    // After resolving a device is still a character device or a folder: /dev/null is one.
+    let (_, devices, _) = Plan::standard(runner).resolved().expect("resolves");
+    assert!(devices.contains(&PathBuf::from("/dev/null")));
 }

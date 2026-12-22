@@ -1,7 +1,7 @@
 //! Pattern: Value Object – what the confinement is asked to allow. Data, with floors in code: a plan that breaks a floor is refused.
 
 use std::fmt;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 /// Why a confinement was not made.
 #[derive(Debug, PartialEq, Eq)]
@@ -73,12 +73,54 @@ fn forbidden(path: &Path) -> bool {
     !path.is_absolute() || path == Path::new("/") || private || proc
 }
 
-/// A path with a `.` or `..` component: its text says one thing and the file system another.
+/// A path with a `.` or `..` component, or one that is not text: its text says one thing and the file system another.
 fn has_dots(path: &Path) -> bool {
     // The text, not `components()`: that already drops a `.` in the middle of a path.
-    path.to_string_lossy()
-        .split('/')
-        .any(|part| part == "." || part == "..")
+    path.to_str()
+        .is_none_or(|text| text.split('/').any(|part| part == "." || part == ".."))
+}
+
+/// Floor (deny, no profile lifts it): the first name below `/dev` that is never a device of a plan (A4 D1, A3): memory and port access,
+/// input injection, terminals, and the folders that hold FILES (tmpfs). A name that STARTS with one of these counts (`tty0`).
+const DENIED_IN_DEV: [&str; 11] = [
+    "mem",
+    "kmem",
+    "port",
+    "uinput",
+    "input",
+    "tty",
+    "pts",
+    "ptmx",
+    "shm",
+    "mqueue",
+    "hugepages",
+];
+
+/// Floor (allow-list): the only first names below `/dev` a plan may list, as prefixes: the graphics render nodes, the NVIDIA nodes and
+/// `null`. A profile may list fewer, never other ones.
+const ALLOWED_IN_DEV: [&str; 3] = ["dri", "nvidia", "null"];
+
+/// Whether `path` is a device path a plan may list: a clean absolute path below `/dev` whose first name is on the allow-list and not on
+/// the deny floor. Asked of the text AND of the resolved target.
+fn device_ok(path: &Path) -> bool {
+    let Ok(below) = path.strip_prefix("/dev") else {
+        return false;
+    };
+    let mut names = below.components();
+    let Some(Component::Normal(first)) = names.next() else {
+        return false;
+    };
+    let first = first.to_string_lossy();
+    names.all(|part| matches!(part, Component::Normal(_)))
+        && !DENIED_IN_DEV.iter().any(|bad| first.starts_with(bad))
+        && ALLOWED_IN_DEV.iter().any(|ok| first.starts_with(ok))
+}
+
+/// Whether the resolved `target` is a character device or a folder (the allow-listed `/dev/dri`); never a plain file, a block device
+/// or a socket.
+fn device_kind_ok(target: &Path) -> bool {
+    use std::os::unix::fs::FileTypeExt;
+    std::fs::metadata(target).is_ok_and(|meta| meta.file_type().is_char_device() || meta.is_dir())
 }
 
 /// Bytes in a gibibyte.
@@ -139,7 +181,7 @@ impl Plan {
     }
 
     /// The floors: no path is relative, `/` and the private roots (`/home`, `/root`, `/run/user`, `/var/home`, `/tmp`, `/var/tmp`,
-    /// and every folder above them) are never read, `/proc` only as `/proc/self`, a device is below `/dev`.
+    /// and every folder above them) are never read, `/proc` only as `/proc/self`, a device is on the allow-list below `/dev` (`dri`, `nvidia*`, `null`), never on the deny floor (`mem`, `kmem`, `port`, `uinput`, `input`, `tty*`, `pts`, `ptmx`, `shm`, `mqueue`, `hugepages`), and after resolving still a character device or a folder.
     ///
     /// # Errors
     /// [`Refused::Floor`] naming the first path that breaks one.
@@ -158,7 +200,7 @@ impl Plan {
             return Err(Refused::Memory(self.memory));
         }
         for path in &self.devices {
-            if !path.is_absolute() || !path.starts_with("/dev") || path == Path::new("/dev") {
+            if !device_ok(path) {
                 return Err(Refused::Floor(path.clone()));
             }
         }
@@ -186,7 +228,7 @@ impl Plan {
         let mut devices = Vec::new();
         for path in &self.devices {
             match std::fs::canonicalize(path) {
-                Ok(target) if !target.starts_with("/dev") || target == Path::new("/dev") => {
+                Ok(target) if !device_ok(&target) || !device_kind_ok(&target) => {
                     return Err(Refused::Floor(path.clone()));
                 }
                 Ok(target) => devices.push(target),
