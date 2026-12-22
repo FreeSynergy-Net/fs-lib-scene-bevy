@@ -1,9 +1,10 @@
 //! Pattern: Port – where the files of 3D models come from. The engine reads no file and opens no path: the host (or a module
 //! behind it) answers by identity with the bytes of one glTF binary (`.glb`), and the engine decodes them from memory.
 //!
-//! A model file is untrusted input: its size is bounded here by a floor no setting may raise (CLAUDE.md §7a.10), and the
-//! viewer runs in split mode (own process). Which models exist, who may see them and where they are stored is the business of
-//! the module behind the port, never of the engine.
+//! A model file is untrusted input: its size is bounded here by a floor no setting may raise (CLAUDE.md §7a.10). Today the
+//! engine decodes it inside the program that holds it (bundled mode, no process of its own); the split mode (own process, own
+//! profile) is the target and its security review comes before V1. Which models exist, who may see them and where they are
+//! stored is the business of the module behind the port, never of the engine.
 
 use std::sync::Arc;
 

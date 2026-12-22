@@ -4,9 +4,9 @@ Versions follow ADR 0064 (0.N.x: appending = x, a break = N). No tag is set by t
 
 ## 0.1.0
 
-First release of the wrapper. Written with AI help (Claude Sonnet 5.5, worker).
+First release of the wrapper. Working version, only lightly tested, may change. A model file is decoded inside the program (no own process yet) and the decoder has no limits on vertices or texture sizes yet: a crafted file can use up the memory or end the program. Use only model files you chose yourself. Written with AI help (Claude Sonnet 5.5, worker).
 
-- `scene.model`: a node kind that shows a 3D model from glTF binary bytes (`.glb`). The bytes come through the port `Models` (`BevyEngine::with_models`); Bevy decodes them from memory (an in-memory asset source: no file, no path, no network), with a floor of 64 MiB per model. Bevy features `bevy_gltf`, `jpeg` and `reflect_auto_register` (without the last one the glTF spawner panics on an unregistered `Transform`).
+- `scene.model`: a node kind that shows a 3D model from glTF binary bytes (`.glb`). The bytes come through the port `Models` (`BevyEngine::with_models`); Bevy decodes them from memory (an in-memory asset source; the engine opens no file itself, and `uri` references inside a model are not checked yet), with a floor of 64 MiB per model. Bevy features `bevy_gltf`, `jpeg` and `reflect_auto_register` (without the last one the glTF spawner panics on an unregistered `Transform`).
 - A model that is decoded in the background gets its room (the union of its meshes) so the engine's own camera frames it and a press can hit it.
 - The engine's cameras are exposed for indoors (`Exposure::INDOOR`): light is given in lux, and Bevy's default exposure (a sunny day) made a lit room look nearly black.
 - Pins: the released scene contracts `fs-kernel-scene-frame`, `fs-kernel-scene-stage` and `fs-interfaces` 0.7.18 and `fs-scene-transport-shm` 0.2.1, all from the registry `freesynergy`; no git or path dependency is left. Adapted to `Refusal` (`refuse::unavailable`) and to the read-only `View` of the shared block.
