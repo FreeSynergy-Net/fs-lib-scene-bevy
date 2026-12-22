@@ -201,15 +201,26 @@ fn a_cube_arrives_through_the_fake_sink() {
 
 /// One quad (2 x 2, facing +Z, orange) as a glTF binary, built by hand: the test needs no file.
 fn quad_glb() -> Vec<u8> {
-    let positions: [[f32; 3]; 4] = [[-1.0, -1.0, 0.0], [1.0, -1.0, 0.0], [1.0, 1.0, 0.0], [-1.0, 1.0, 0.0]];
+    let positions: [[f32; 3]; 4] = [
+        [-1.0, -1.0, 0.0],
+        [1.0, -1.0, 0.0],
+        [1.0, 1.0, 0.0],
+        [-1.0, 1.0, 0.0],
+    ];
     let mut bin: Vec<u8> = Vec::new();
     for p in positions {
-        p.iter().for_each(|v| bin.extend(v.to_le_bytes()));
+        for v in p {
+            bin.extend(v.to_le_bytes());
+        }
     }
     for _ in 0..4 {
-        [0.0f32, 0.0, 1.0].iter().for_each(|v| bin.extend(v.to_le_bytes()));
+        for v in [0.0f32, 0.0, 1.0] {
+            bin.extend(v.to_le_bytes());
+        }
     }
-    [0u16, 1, 2, 0, 2, 3].iter().for_each(|v| bin.extend(v.to_le_bytes()));
+    for v in [0u16, 1, 2, 0, 2, 3] {
+        bin.extend(v.to_le_bytes());
+    }
     let json = r#"{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
 "meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1},"indices":2,"material":0}]}],
 "materials":[{"pbrMetallicRoughness":{"baseColorFactor":[0.9,0.4,0.1,1.0],"metallicFactor":0.0,"roughnessFactor":1.0}}],
@@ -218,7 +229,7 @@ fn quad_glb() -> Vec<u8> {
 "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":48,"target":34962},{"buffer":0,"byteOffset":48,"byteLength":48,"target":34962},
 {"buffer":0,"byteOffset":96,"byteLength":12,"target":34963}],"buffers":[{"byteLength":108}]}"#;
     let mut json = json.as_bytes().to_vec();
-    while json.len() % 4 != 0 {
+    while !json.len().is_multiple_of(4) {
         json.push(b' ');
     }
     let total = u32::try_from(12 + 8 + json.len() + 8 + bin.len()).expect("small");
@@ -253,7 +264,11 @@ fn picture_of(glb: Vec<u8>) -> Vec<u8> {
     let mut engine = BevyEngine::with_models("", std::sync::Arc::new(OneModel(glb)))
         .expect("the engine starts")
         // A real model has big textures and many triangles: a software rasteriser needs seconds for one picture.
-        .with_waiting(Waiting::default().with_frame(Duration::from_secs(30)).with_first_frame(Duration::from_secs(120)));
+        .with_waiting(
+            Waiting::default()
+                .with_frame(Duration::from_secs(30))
+                .with_first_frame(Duration::from_secs(120)),
+        );
     let mut root = Node::new("scene.group", "root");
     let mut light = Node::new("scene.light", "sun");
     light.values = vec![Value::new("scene.light.type", "directional")];
@@ -263,14 +278,20 @@ fn picture_of(glb: Vec<u8>) -> Vec<u8> {
     engine.show(&root).expect("the model is accepted");
     let mut sink = SharedSink::default();
     let spec = FrameSpec {
-        size: FrameSize { width: WIDTH, height: HEIGHT },
+        size: FrameSize {
+            width: WIDTH,
+            height: HEIGHT,
+        },
         format: PixelFormat::Bgra8UnormSrgb,
         scale_milli: 1000,
         alpha: false,
     };
     let set = engine.open(&spec, &sink.imports()).expect("open");
     sink.attach(set).expect("attach");
-    let tick = Tick { delta: Duration::from_millis(16), input: Vec::new() };
+    let tick = Tick {
+        delta: Duration::from_millis(16),
+        input: Vec::new(),
+    };
     // The file is decoded in the background, so the first pictures may still be empty; textures arrive later still.
     let (started, mut shown_for) = (Instant::now(), 0);
     while started.elapsed() < Duration::from_secs(120) && shown_for < 30 {
@@ -289,7 +310,10 @@ fn a_gltf_model_arrives_through_the_fake_sink() {
     let picture = picture_of(quad_glb());
     let middle = pixel(&picture, WIDTH / 2, HEIGHT / 2);
     assert_ne!(middle, pixel(&picture, 0, 0), "no model in the middle");
-    assert!(middle[0] > middle[2], "the model is orange, rgba order: {middle:?}");
+    assert!(
+        middle[0] > middle[2],
+        "the model is orange, rgba order: {middle:?}"
+    );
     if let Some(path) = std::env::var_os("FS_SCENE_PICTURE_MODEL") {
         image::save_buffer(path, &picture, WIDTH, HEIGHT, image::ColorType::Rgba8).expect("png");
     }

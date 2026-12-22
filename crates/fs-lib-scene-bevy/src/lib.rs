@@ -39,5 +39,5 @@ mod mailbox_tests;
 mod picture_tests;
 
 pub use engine::{BevyEngine, Waiting};
-pub use models::Models;
 pub use fs_scene_transport_shm::{CPU_SHARED, FIELD_SIZE, FIELD_STRIDE};
+pub use models::Models;

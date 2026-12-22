@@ -87,7 +87,10 @@ impl BevyEngine {
     ///
     /// # Errors
     /// As [`BevyEngine::new`].
-    pub fn with_models(graphics: &str, models: std::sync::Arc<dyn crate::Models>) -> Result<Self, FrameError> {
+    pub fn with_models(
+        graphics: &str,
+        models: std::sync::Arc<dyn crate::Models>,
+    ) -> Result<Self, FrameError> {
         Self::start(graphics, Box::new(crate::furnish::Given(models)))
     }
 
@@ -167,9 +170,11 @@ impl BevyEngine {
     ) -> Result<(), Refusal> {
         // A refused list of changes may have applied some of them, so the wait is long either way.
         self.fresh = true;
-        self.mail
-            .ask(None, job)
-            .unwrap_or_else(|lost| Err(fs_kernel_scene_stage::refuse::unavailable(&lost.to_string())))
+        self.mail.ask(None, job).unwrap_or_else(|lost| {
+            Err(fs_kernel_scene_stage::refuse::unavailable(
+                &lost.to_string(),
+            ))
+        })
     }
 }
 

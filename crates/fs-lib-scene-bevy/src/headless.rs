@@ -45,7 +45,11 @@ impl Headless {
         let reader = models.clone();
         app.register_asset_source(
             SOURCE,
-            AssetSourceBuilder::new(move || Box::new(MemoryAssetReader { root: reader.clone() })),
+            AssetSourceBuilder::new(move || {
+                Box::new(MemoryAssetReader {
+                    root: reader.clone(),
+                })
+            }),
         );
         app.insert_resource(ModelDir(models));
         app.add_plugins(

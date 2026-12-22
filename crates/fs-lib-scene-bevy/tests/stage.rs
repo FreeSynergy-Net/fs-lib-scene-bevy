@@ -129,11 +129,17 @@ fn the_stage_keeps_the_contract() {
     let refused = engine
         .change(&[put("", broken)])
         .expect_err("three numbers");
-    assert_eq!((refused.kind().key(), refused.status().code()), ("invalid", 422));
+    assert_eq!(
+        (refused.kind().key(), refused.status().code()),
+        ("invalid", 422)
+    );
     let refused = engine
         .change(&[put("nobody", person("c"))])
         .expect_err("no such parent");
-    assert_eq!((refused.kind().key(), refused.status().code()), ("not-found", 404));
+    assert_eq!(
+        (refused.kind().key(), refused.status().code()),
+        ("not-found", 404)
+    );
     // A node with the identity of the root replaces the root, whatever parent is named.
     engine.change(&[put("a", team(&[]))]).expect("the root");
     assert_eq!(names(&anchors(&mut engine)), Vec::<&str>::new());

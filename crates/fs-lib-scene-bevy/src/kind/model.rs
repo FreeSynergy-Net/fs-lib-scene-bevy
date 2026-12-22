@@ -40,7 +40,9 @@ impl Spawn for Model {
             )));
         };
         let Some(source) = world.get_resource::<ModelSource>().cloned() else {
-            return Err(refuse::unsupported("models: this engine was given no model source"));
+            return Err(refuse::unsupported(
+                "models: this engine was given no model source",
+            ));
         };
         let bytes = source
             .0
