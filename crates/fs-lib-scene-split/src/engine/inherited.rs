@@ -35,15 +35,18 @@ pub fn inherited_handles() -> io::Result<Vec<u32>> {
 ///
 /// Bounded: the numbers come from the list of what is open (`/proc/<pid>/fd`), never from a loop over the largest possible number.
 ///
+/// Returns how many handles there were, so a start report can say it (a leak of the host must not become invisible).
+///
 /// # Errors
-/// The list cannot be read, or a handle is still open after `close` was called for it.
-pub fn close_inherited(mut close: impl FnMut(u32)) -> io::Result<()> {
-    for number in inherited_handles()? {
-        close(number);
+/// The list cannot be read, or a handle is still open after `close` was called for it ("could not be closed").
+pub fn close_inherited(mut close: impl FnMut(u32)) -> io::Result<usize> {
+    let found = inherited_handles()?;
+    for number in &found {
+        close(*number);
     }
     let left = inherited_handles()?;
     if left.is_empty() {
-        Ok(())
+        Ok(found.len())
     } else {
         Err(io::Error::other(format!(
             "{} handles could not be closed",
@@ -74,11 +77,18 @@ mod tests {
         let file = std::fs::File::open("/proc/self/stat").expect("a file");
         let number = u32::try_from(file.as_raw_fd()).expect("a handle number");
         // A closer that does nothing: the handle stays, so the result must be a refusal.
-        let refused = close_inherited(|_| {});
-        assert!(refused.is_err(), "a handle that stays open must refuse");
+        let refused = close_inherited(|_| {}).expect_err("a handle that stays open must refuse");
+        assert!(
+            refused.to_string().contains("could not be closed"),
+            "{refused}"
+        );
         // A closer that really closes (by dropping the owner of that number).
         let mut owners: HashMap<u32, std::fs::File> = HashMap::from([(number, file)]);
-        let _ = close_inherited(|n| drop(owners.remove(&n)));
+        let closed = close_inherited(|n| drop(owners.remove(&n)));
+        assert!(
+            closed.is_ok_and(|n| n >= 1),
+            "the number of closed handles is reported"
+        );
         assert!(owners.is_empty(), "the closer was called for our handle");
         assert!(!inherited_handles().expect("readable").contains(&number));
     }

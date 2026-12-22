@@ -77,18 +77,22 @@ fn the_runner_listens_0600_and_takes_one_connection_only() {
     assert!(status.success(), "{status}");
 }
 
-/// A handle the starter left open (a shell opens it without close-on-exec and then becomes the runner) is closed by the runner
-/// before it serves anything.
+/// A handle the starter left open WITHOUT close-on-exec (as the test harness nextest does: here the write end of a pipe, copied to
+/// number 7 by a shell that then becomes the runner) is closed by the runner before it serves anything: the read end the test
+/// keeps sees the end of the stream while the runner is still alive.
 #[test]
 fn a_handle_the_starter_left_open_is_closed_by_the_runner() {
+    use std::io::Read;
     let dir = Dir::new("leak");
     let socket = dir.0.join("s");
+    let (mut reader, writer) = std::io::pipe().expect("a pipe");
     let mut runner = Command::new("sh")
         .arg("-c")
-        .arg(r#"exec 7</proc/self/stat; exec "$0" --socket "$1" --graphics """#)
+        .arg(r#"exec 7>&1 1>/dev/null; exec "$0" --socket "$1" --graphics """#)
         .arg(RUNNER)
         .arg(&socket)
         .stdin(Stdio::null())
+        .stdout(writer)
         .spawn()
         .expect("the shell starts");
     let end = Instant::now() + Duration::from_secs(20);
@@ -96,18 +100,18 @@ fn a_handle_the_starter_left_open_is_closed_by_the_runner() {
         assert!(Instant::now() < end, "no socket: the runner did not start");
         std::thread::sleep(Duration::from_millis(5));
     }
-    let id = runner.id();
-    let targets: Vec<_> = std::fs::read_dir(format!("/proc/{id}/fd"))
-        .expect("the handles of the runner")
-        .filter_map(|e| e.ok()?.file_name().to_str()?.parse::<u32>().ok())
-        .filter(|n| *n > 2)
-        .filter_map(|n| std::fs::read_link(format!("/proc/{id}/fd/{n}")).ok())
-        .collect();
+    let (sent, got) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut rest = Vec::new();
+        let _ = sent.send(reader.read_to_end(&mut rest).map(|_| rest));
+    });
+    let seen = got.recv_timeout(Duration::from_secs(10));
+    let alive = runner.try_wait().expect("askable").is_none();
     let _ = runner.kill();
     let _ = runner.wait();
-    // The leaked handle pointed at /proc/<pid>/stat: no handle of the runner may still do that.
+    assert!(alive, "the runner ended instead of serving");
     assert!(
-        targets.iter().all(|t| !t.ends_with("stat")),
-        "a leaked handle is still open: {targets:?}"
+        matches!(seen, Ok(Ok(_))),
+        "the leaked write end is still open in the runner: {seen:?}"
     );
 }

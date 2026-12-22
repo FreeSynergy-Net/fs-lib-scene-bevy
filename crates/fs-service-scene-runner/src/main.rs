@@ -25,7 +25,11 @@ fn main() -> std::process::ExitCode {
         // Nothing but the three standard handles may be open when anything else starts. The host starts this program with
         // close-on-exec handles (the first line); whatever a host or a test harness left open anyway is closed here, and if one
         // stays open this does not run.
-        fs_lib_scene_split::close_inherited(close_handle)?;
+        let closed = fs_lib_scene_split::close_inherited(close_handle)?;
+        if closed > 0 {
+            // Said out loud: a host that leaks handles must not be invisible.
+            eprintln!("fs-service-scene-runner: closed {closed} handles the starter left open");
+        }
         let stream = fs_lib_scene_split::accept_host(&PathBuf::from(socket), CONNECT_LIMIT)?;
         let engine = fs_lib_scene_bevy::BevyEngine::new(&graphics.to_string_lossy())?;
         fs_lib_scene_split::serve(stream, Box::new(engine))?;
