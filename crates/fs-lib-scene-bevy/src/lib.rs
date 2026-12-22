@@ -46,7 +46,8 @@ mod model_check_tests;
 mod model_gate_tests;
 #[cfg(test)]
 mod model_range_tests;
-#[cfg(test)]
+// Linux only: where there is no confinement for the decoder a model is refused (decoder_confined.rs), so no model arrives.
+#[cfg(all(test, target_os = "linux"))]
 mod model_tests;
 #[cfg(test)]
 mod picture_tests;

@@ -10,9 +10,8 @@ use fs_lib_scene_split::{Plan, Remote, confine_engine};
 
 #[test]
 fn split_start_is_refused_as_unsupported_and_starts_nothing() {
-    let refused = match Remote::start(Path::new("no-such-runner"), "any") {
-        Ok(_) => panic!("a split start must be refused here"),
-        Err(why) => why,
+    let Err(refused) = Remote::start(Path::new("no-such-runner"), "any") else {
+        panic!("a split start must be refused here");
     };
     assert_eq!(refused.kind().key(), "unsupported");
 }
@@ -28,6 +27,6 @@ fn the_confinement_says_none_and_confines_nothing() {
     };
     let report = confine_engine(&plan).expect("a plan without paths is allowed");
     assert_eq!(report.level, None);
-    assert!(report.enforced.is_empty());
-    assert!(!report.missing.is_empty());
+    assert_eq!(report.enforced, Vec::<String>::new());
+    assert_ne!(report.missing, Vec::<(&str, &str)>::new());
 }
