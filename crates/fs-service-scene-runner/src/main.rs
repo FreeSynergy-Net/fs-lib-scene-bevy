@@ -22,10 +22,12 @@ fn main() -> std::process::ExitCode {
         return ExitCode::from(2);
     }
     let run = || -> Result<(), Box<dyn std::error::Error>> {
-        // Nothing but the three standard handles came with the start: the host closes the rest, or this does not run.
+        // Nothing but the three standard handles may be open when anything else starts: whatever the host (or the test harness around
+        // it) left open is closed first, and if one is still there afterwards this does not run.
+        close_inherited_handles()?;
         let held = fs_lib_scene_split::inherited_handles()?;
         if !held.is_empty() {
-            return Err(format!("{} handles were inherited from the host", held.len()).into());
+            return Err(format!("{} handles could not be closed", held.len()).into());
         }
         let stream = fs_lib_scene_split::accept_host(&PathBuf::from(socket), CONNECT_LIMIT)?;
         let engine = fs_lib_scene_bevy::BevyEngine::new(&graphics.to_string_lossy())?;
@@ -39,6 +41,24 @@ fn main() -> std::process::ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Close every handle but the three standard ones.
+///
+/// The ONE place of this program that needs `unsafe`: closing a descriptor by number. It runs first, in the only thread there is,
+/// before this program has opened anything of its own, so every number it finds is one the starter left open and nobody else owns.
+#[cfg(target_os = "linux")]
+#[allow(unsafe_code)]
+fn close_inherited_handles() -> std::io::Result<()> {
+    let found = fs_lib_scene_split::inherited_handles()?;
+    for number in found {
+        if let Ok(raw) = i32::try_from(number) {
+            // SAFETY: single-threaded start; the descriptor was inherited, this program holds no wrapper of it; closing a
+            // number that is no longer open only returns an error.
+            unsafe { rustix::io::close(raw) };
+        }
+    }
+    Ok(())
 }
 
 #[cfg(not(target_os = "linux"))]

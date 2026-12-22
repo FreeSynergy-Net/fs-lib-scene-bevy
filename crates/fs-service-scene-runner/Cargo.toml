@@ -11,6 +11,7 @@ publish.workspace = true
 [target.'cfg(target_os = "linux")'.dependencies]
 fs-lib-scene-bevy = { path = "../fs-lib-scene-bevy", version = "0.1.0", registry = "freesynergy" }
 fs-lib-scene-split = { path = "../fs-lib-scene-split", version = "0.1.0", registry = "freesynergy" }
+rustix.workspace = true
 
 [dev-dependencies]
 fs-interfaces.workspace = true

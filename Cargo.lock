@@ -2114,6 +2114,7 @@ dependencies = [
  "fs-lib-scene-split",
  "fs-scene-transport-shm",
  "image",
+ "rustix",
 ]
 
 [[package]]
