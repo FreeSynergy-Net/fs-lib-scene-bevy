@@ -31,6 +31,7 @@ use fs_kernel_scene_stage::Stage;
 
 #[cfg(target_os = "linux")]
 mod codec;
+mod confine;
 #[cfg(target_os = "linux")]
 mod engine;
 #[cfg(target_os = "linux")]
@@ -50,6 +51,7 @@ mod liar;
 #[cfg(all(test, target_os = "linux"))]
 mod listen_tests;
 
+pub use confine::{Plan, Refused, Report, confine_engine};
 #[cfg(target_os = "linux")]
 pub use engine::{accept_host, close_inherited, inherited_handles, serve};
 #[cfg(target_os = "linux")]

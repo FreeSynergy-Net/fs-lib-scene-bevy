@@ -21,3 +21,4 @@ futures.workspace = true
 async-io.workspace = true
 rustix.workspace = true
 fs-scene-transport-shm.workspace = true
+landlock.workspace = true

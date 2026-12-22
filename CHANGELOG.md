@@ -4,6 +4,8 @@ Versions follow ADR 0064 (0.N.x: appending = x, a break = N). No tag is set by t
 
 ## 0.1.1 (unreleased)
 
+- Linux confinement of the engine process (Landlock through the maintainers' `landlock` crate, no unsafe of ours): after the line to the host is accepted and BEFORE the engine starts, the runner can read only a plan (system libraries, graphics drivers, its own folder, `/proc/self`), use the listed device nodes, write no file, open no TCP connection (kernel level 4+), signal nothing outside itself (level 6+), and holds at most 6 GiB of data memory (`RLIMIT_DATA`, a floor of 16 GiB no plan may pass). A rule the kernel lacks is left out and SAID in the start report; a plan may ask for a minimum level and the start is refused below it. Windows: job object and named-pipe line still open (CHECKLIST).
+
 Additive: a new crate and a new program; no existing public item changes. Working version, only lightly tested, may change.
 
 - Split mode, after the security review: the host takes only answers from the engine and at most a fixed number of bytes per call, limits the text of an engine error, and `Control.version.protocol` states the RPC level only, no longer one of the scene wire. Shared blocks are copied out (`fs-scene-transport-shm` 0.2.0). Written with AI help (Claude Sonnet 5.5, worker).

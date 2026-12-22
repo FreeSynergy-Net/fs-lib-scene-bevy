@@ -31,6 +31,14 @@ fn main() -> std::process::ExitCode {
             eprintln!("fs-service-scene-runner: closed {closed} handles the starter left open");
         }
         let stream = fs_lib_scene_split::accept_host(&PathBuf::from(socket), CONNECT_LIMIT)?;
+        // Nothing the host sends is parsed before this is in force: the order is handles closed, line accepted, confinement, engine.
+        let folder = std::env::current_exe()?
+            .parent()
+            .map(std::path::Path::to_path_buf)
+            .ok_or("the runner has no folder")?;
+        let confined =
+            fs_lib_scene_split::confine_engine(&fs_lib_scene_split::Plan::standard(&folder))?;
+        eprintln!("fs-service-scene-runner: {}", confined.say());
         let engine = fs_lib_scene_bevy::BevyEngine::new(&graphics.to_string_lossy())?;
         fs_lib_scene_split::serve(stream, Box::new(engine))?;
         Ok(())
