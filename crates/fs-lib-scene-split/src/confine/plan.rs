@@ -96,9 +96,26 @@ const DENIED_IN_DEV: [&str; 11] = [
     "hugepages",
 ];
 
-/// Floor (allow-list): the only first names below `/dev` a plan may list, as prefixes: the graphics render nodes, the NVIDIA nodes and
+/// Floor (allow-list): the only first names below `/dev` a plan may list, as exact names: the graphics render nodes, the NVIDIA nodes and
 /// `null`. A profile may list fewer, never other ones.
-const ALLOWED_IN_DEV: [&str; 3] = ["dri", "nvidia", "null"];
+const ALLOWED_IN_DEV: [&str; 7] = [
+    "dri",
+    "null",
+    "nvidiactl",
+    "nvidia-uvm",
+    "nvidia-uvm-tools",
+    "nvidia-modeset",
+    "nvidia-caps",
+];
+
+/// Whether the first name below `/dev` is on the allow-list: an EXACT name (so `nullb0`, a block device, is not `null`), or `nvidia`
+/// followed by digits only (`nvidia0`, `nvidia1`).
+fn allowed_name(first: &str) -> bool {
+    ALLOWED_IN_DEV.contains(&first)
+        || first
+            .strip_prefix("nvidia")
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
 
 /// Whether `path` is a device path a plan may list: a clean absolute path below `/dev` whose first name is on the allow-list and not on
 /// the deny floor. Asked of the text AND of the resolved target.
@@ -113,7 +130,7 @@ fn device_ok(path: &Path) -> bool {
     let first = first.to_string_lossy();
     names.all(|part| matches!(part, Component::Normal(_)))
         && !DENIED_IN_DEV.iter().any(|bad| first.starts_with(bad))
-        && ALLOWED_IN_DEV.iter().any(|ok| first.starts_with(ok))
+        && allowed_name(&first)
 }
 
 /// Whether the resolved `target` is a character device or a folder (the allow-listed `/dev/dri`); never a plain file, a block device
