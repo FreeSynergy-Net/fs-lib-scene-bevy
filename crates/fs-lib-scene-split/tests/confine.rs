@@ -216,8 +216,23 @@ mod linux {
         )
     }
 
+    /// This process leaves no core dump and cannot be dumped by anybody (the crash reporter of a desktop stays quiet).
+    fn no_dump() -> Result<(), String> {
+        use rustix::process::{
+            DumpableBehavior, Resource, Rlimit, set_dumpable_behavior, setrlimit,
+        };
+        let none = Rlimit {
+            current: Some(0),
+            maximum: Some(0),
+        };
+        setrlimit(Resource::Core, none).map_err(|e| e.to_string())?;
+        set_dumpable_behavior(DumpableBehavior::NotDumpable).map_err(|e| e.to_string())
+    }
+
     /// A gibibyte, touched, under a limit of 256 MiB: the allocation fails and the process aborts.
     fn memory_bomb() -> Result<(), String> {
+        // This row ends in an abort ON PURPOSE: no core dump and no crash popup on anybody's desktop for it.
+        no_dump()?;
         let mut plan = Plan::standard(&folder());
         plan.memory = 256 << 20;
         confine_engine(&plan).map_err(|e| e.to_string())?;
