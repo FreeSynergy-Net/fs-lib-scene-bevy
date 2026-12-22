@@ -169,7 +169,7 @@ impl BevyEngine {
         self.fresh = true;
         self.mail
             .ask(None, job)
-            .unwrap_or_else(|lost| Err(Refusal::of("unavailable", 503, &lost.to_string())))
+            .unwrap_or_else(|lost| Err(fs_kernel_scene_stage::refuse::unavailable(&lost.to_string())))
     }
 }
 
