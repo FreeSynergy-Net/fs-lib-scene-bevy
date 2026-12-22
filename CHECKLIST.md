@@ -6,7 +6,7 @@ Open items for this repo. Done = tick the line in the same commit that does the 
 - [ ] 21.12. Bevy S2–S6 r2 branches blocked by a Windows GPU timeout test; rebase components first (started)
 - [ ] 21.12. Bevy scene switch to registry versions · Bevy slices S2 to S6 move from git revisions to version and registry once shm is in the registry; components scene block and input slices wait too; Windows gpu-timeout test blocks round r2
 - [ ] 21.12. Cargo.lock committed for a library · The repo commits its lock file, which conflicts with the library rule; the two rules need settling in workflow maintenance (decision needed)
-- [ ] 21.12. Conformance test file lacks the pattern line · The conformance test file has no pattern line
+- [x] 22.12. Conformance test file lacks the pattern line · The conformance test file has no pattern line
 - [ ] 21.12. Control dispatcher copied and protocol version misused · The control dispatcher is copied from the rpc crate, and the scene wire level is put into the rpc protocol field; export it from the rpc crate or record the decision
 - [ ] 21.12. Default camera orbits · Accepted: a camera node without a control setting stays with no control; verify when the tree is read
 - [ ] 21.12. Engine does not implement the scene stage · The engine does not yet implement the stage contract; add the dependency and the implementation

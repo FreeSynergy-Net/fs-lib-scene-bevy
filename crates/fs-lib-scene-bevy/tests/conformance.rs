@@ -1,3 +1,4 @@
+//! Pattern: Conformance kit (test) – the engine runs the contract's own rule set, one row per rule.
 //! The engine keeps every rule of the contract `scene-frame` (needs a GPU or a software one such as llvmpipe).
 
 use fs_kernel_scene_frame::conformance::source_rules;
