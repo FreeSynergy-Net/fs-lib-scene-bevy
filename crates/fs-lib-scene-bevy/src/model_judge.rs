@@ -29,6 +29,7 @@ pub(crate) fn judge(json: &Value, bin: &[u8], limits: &ModelLimits) -> Result<()
         || list(json, "images").len() > limits.images
         || list(json, "meshes").len() > limits.meshes
         || list(json, "materials").len() > limits.materials
+        || list(json, "textures").len() > limits.textures
         || primitives(json).count() > limits.primitives
     {
         return Err(Fault::TooMany);
@@ -95,18 +96,43 @@ fn ranges(json: &Value, bin: &[u8]) -> Result<(), Fault> {
             return Err(Fault::Range);
         }
     }
+    accessors_in_views(json)
+}
+
+/// An accessor with a buffer view reads `byteOffset + (count - 1) x stride + element` bytes of it: no more than the view holds.
+fn accessors_in_views(json: &Value) -> Result<(), Fault> {
+    let views = list(json, "bufferViews");
+    for accessor in list(json, "accessors") {
+        let Some(view) = number(accessor, "bufferView") else {
+            continue;
+        };
+        let view = usize::try_from(view)
+            .ok()
+            .and_then(|at| views.get(at))
+            .ok_or(Fault::Range)?;
+        let element = stored(accessor)
+            .zip(parts(accessor))
+            .and_then(|(part, parts)| part.checked_mul(parts))
+            .ok_or(Fault::Range)?;
+        let count = number(accessor, "count").ok_or(Fault::Range)?;
+        let stride = number(view, "byteStride").unwrap_or(element).max(element);
+        let end = count
+            .checked_sub(1)
+            .map_or(Some(0), |last| {
+                last.checked_mul(stride)?.checked_add(element)
+            })
+            .and_then(|read| read.checked_add(number(accessor, "byteOffset").unwrap_or(0)))
+            .ok_or(Fault::Range)?;
+        if end > number(view, "byteLength").ok_or(Fault::Range)? {
+            return Err(Fault::Range);
+        }
+    }
     Ok(())
 }
 
-/// The bytes one accessor is asked to produce: `count x element size`, also for a sparse accessor with no buffer view.
-fn weight(accessor: &Value) -> Option<u64> {
-    let part = match number(accessor, "componentType")? {
-        5120 | 5121 => 1,
-        5122 | 5123 => 2,
-        5125 | 5126 => 4,
-        _ => return None,
-    };
-    let parts = match accessor.get("type")?.as_str()? {
+/// How many numbers one element of this accessor type holds.
+fn parts(accessor: &Value) -> Option<u64> {
+    Some(match accessor.get("type")?.as_str()? {
         "SCALAR" => 1,
         "VEC2" => 2,
         "VEC3" => 3,
@@ -114,8 +140,49 @@ fn weight(accessor: &Value) -> Option<u64> {
         "MAT3" => 9,
         "MAT4" => 16,
         _ => return None,
-    };
-    number(accessor, "count")?.checked_mul(part * parts)
+    })
+}
+
+/// The bytes a value of this component type takes when STORED.
+fn stored(accessor: &Value) -> Option<u64> {
+    Some(match number(accessor, "componentType")? {
+        5120 | 5121 => 1,
+        5122 | 5123 => 2,
+        5125 | 5126 => 4,
+        _ => return None,
+    })
+}
+
+/// The bytes one accessor is asked to produce AS THE DECODER KEEPS THEM: every number becomes a 32-bit float (a normalised byte
+/// is four times as large after the read), also for a sparse accessor with no buffer view.
+fn weight(accessor: &Value) -> Option<u64> {
+    stored(accessor)?;
+    number(accessor, "count")?.checked_mul(parts(accessor)?.checked_mul(4)?)
+}
+
+/// A triangle list without normals is rebuilt by the decoder: every vertex of every triangle is copied (`indices` or, with none,
+/// the positions) with all attributes plus a flat normal. What that takes is counted once per such primitive.
+fn expansion(json: &Value, primitive: &Value) -> Option<u64> {
+    let mode = number(primitive, "mode").unwrap_or(4);
+    let attributes = primitive.get("attributes").and_then(Value::as_object)?;
+    if mode != 4 || attributes.contains_key("NORMAL") {
+        return Some(0);
+    }
+    let accessors = list(json, "accessors");
+    let at = |n: u64| accessors.get(usize::try_from(n).ok()?);
+    let vertices = number(
+        at(number(primitive, "indices").or_else(|| number_of(attributes, "POSITION"))?)?,
+        "count",
+    )?;
+    let mut width = 12u64;
+    for index in attributes.values().filter_map(Value::as_u64) {
+        width = width.checked_add(parts(at(index)?)?.checked_mul(4)?)?;
+    }
+    vertices.checked_mul(width)
+}
+
+fn number_of(map: &serde_json::Map<String, Value>, key: &str) -> Option<u64> {
+    map.get(key).and_then(Value::as_u64)
 }
 
 /// The accessor numbers a mesh, a skin or an animation points at, one entry per reference.
@@ -136,9 +203,19 @@ fn references(json: &Value) -> Vec<u64> {
         found.extend(number(skin, "inverseBindMatrices"));
     }
     for animation in list(json, "animations") {
-        for sampler in list(animation, "samplers") {
-            found.extend(number(sampler, "input"));
-            found.extend(number(sampler, "output"));
+        // Bevy reads the input and output of the sampler once per CHANNEL that names it.
+        for channel in list(animation, "channels") {
+            let sampler = number(channel, "sampler")
+                .and_then(|at| usize::try_from(at).ok())
+                .and_then(|at| list(animation, "samplers").get(at));
+            match sampler {
+                Some(sampler) => {
+                    found.extend(number(sampler, "input"));
+                    found.extend(number(sampler, "output"));
+                }
+                // A channel without its sampler cannot be played: counted as unreadable.
+                None => found.push(u64::MAX),
+            }
         }
     }
     found
@@ -165,13 +242,22 @@ fn reads(json: &Value, limits: &ModelLimits) -> Result<(), Fault> {
             return Err(Fault::TooMany);
         }
     }
+    for primitive in primitives(json) {
+        total = total
+            .checked_add(expansion(json, primitive).ok_or(Fault::TooMany)?)
+            .ok_or(Fault::TooMany)?;
+        if total > limits.read {
+            return Err(Fault::TooMany);
+        }
+    }
     Ok(())
 }
 
-/// Only PNG and JPEG, kept inside the file, and the pixels of all pictures counted from the headers.
+/// Only PNG and JPEG, kept inside the file; the pixels are counted per TEXTURE, because the decoder unpacks the picture again for
+/// every texture that names it.
 fn pictures(json: &Value, bin: &[u8], limits: &ModelLimits) -> Result<(), Fault> {
     let views = list(json, "bufferViews");
-    let mut pixels = 0u64;
+    let mut sizes = Vec::new();
     for image in list(json, "images") {
         let mime = image
             .get("mimeType")
@@ -189,10 +275,18 @@ fn pictures(json: &Value, bin: &[u8], limits: &ModelLimits) -> Result<(), Fault>
             .get(from..from.saturating_add(length))
             .ok_or(Fault::Range)?;
         let (width, height) = model_image::size(mime, bytes).ok_or(Fault::Image)?;
-        pixels = width
-            .checked_mul(height)
-            .and_then(|one| pixels.checked_add(one))
-            .ok_or(Fault::TooMany)?;
+        sizes.push(width.checked_mul(height).ok_or(Fault::TooMany)?);
+    }
+    let mut pixels = 0u64;
+    for texture in list(json, "textures") {
+        let Some(source) = number(texture, "source") else {
+            continue;
+        };
+        let one = usize::try_from(source)
+            .ok()
+            .and_then(|at| sizes.get(at))
+            .ok_or(Fault::Image)?;
+        pixels = pixels.checked_add(*one).ok_or(Fault::TooMany)?;
         if pixels > limits.pixels {
             return Err(Fault::TooMany);
         }

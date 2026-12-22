@@ -44,6 +44,8 @@ mod model_check_tests;
 #[cfg(test)]
 mod model_gate_tests;
 #[cfg(test)]
+mod model_range_tests;
+#[cfg(test)]
 mod model_tests;
 #[cfg(test)]
 mod picture_tests;

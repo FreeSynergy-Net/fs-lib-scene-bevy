@@ -29,30 +29,38 @@ fn png(bytes: &[u8]) -> Option<(u64, u64)> {
     Some((side(16), side(20)))
 }
 
+/// A JPEG, walked the way the decoder walks it: after the start marker only markers that carry a length (`C0` to `FE`, none of
+/// `D0` to `D9`) are accepted, so a fill byte or a restart marker cannot hide a frame header from the gate; the first frame header
+/// is the size, a second one refuses the file, and the walk ends at the start of the scan.
 fn jpeg(bytes: &[u8]) -> Option<(u64, u64)> {
     if bytes.get(..2)? != [0xFF, 0xD8] {
         return None;
     }
     let mut at = 2;
-    // Marker segments until the first frame header (SOF0..SOF15 except DHT, JPG and DAC).
+    let mut frame = None;
     while at + 4 <= bytes.len() {
         if bytes[at] != 0xFF {
             return None;
         }
         let marker = bytes[at + 1];
-        if marker == 0xFF {
-            at += 1;
-            continue;
+        if marker < 0xC0 || marker == 0xFF || (0xD0..=0xD9).contains(&marker) {
+            return None;
         }
         let length = usize::from(u16::from_be_bytes([bytes[at + 2], bytes[at + 3]]));
-        if (0xC0..=0xCF).contains(&marker) && ![0xC4, 0xC8, 0xCC].contains(&marker) {
-            let frame = bytes.get(at + 4..at + 9)?;
-            let height = u64::from(u16::from_be_bytes([frame[1], frame[2]]));
-            let width = u64::from(u16::from_be_bytes([frame[3], frame[4]]));
-            return Some((width, height));
-        }
         if length < 2 {
             return None;
+        }
+        if (0xC0..=0xCF).contains(&marker) && ![0xC4, 0xC8, 0xCC].contains(&marker) {
+            if frame.is_some() {
+                return None;
+            }
+            let head = bytes.get(at + 4..at + 9)?;
+            let height = u64::from(u16::from_be_bytes([head[1], head[2]]));
+            let width = u64::from(u16::from_be_bytes([head[3], head[4]]));
+            frame = Some((width, height));
+        }
+        if marker == 0xDA {
+            return frame;
         }
         at += 2 + length;
     }

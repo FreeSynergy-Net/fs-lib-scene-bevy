@@ -1,12 +1,12 @@
 //! Pattern: Allow-list – what the engine process may inherit from the host: a short list of environment names, nothing else.
 //!
 //! The engine parses files it did not write; whatever it inherits, a hostile file that takes it over can use. The list is data:
-//! exact names, or a name ending in `*` for a family (`MESA_*`).
+//! exact names only: a pattern (`VK_*`) would also pass the variables that make a loader or a driver load code from a path.
 
 use std::process::Command;
 
 /// Never inherited, whatever the list says.
-const NEVER: [&str; 12] = [
+const NEVER: [&str; 18] = [
     "LD_PRELOAD",
     "LD_AUDIT",
     "LD_DEBUG_OUTPUT",
@@ -19,6 +19,12 @@ const NEVER: [&str; 12] = [
     "VK_ICD_FILENAMES",
     "LIBGL_DRIVERS_PATH",
     "MESA_LOADER_DRIVER_OVERRIDE",
+    "VK_IMPLICIT_LAYER_PATH",
+    "VK_LOADER_LAYERS_ENABLE",
+    "VK_ADD_DRIVER_FILES",
+    "__EGL_VENDOR_LIBRARY_FILENAMES",
+    "__EGL_VENDOR_LIBRARY_DIRS",
+    "GBM_BACKENDS_PATH",
 ];
 
 /// Pattern: Value Object – the names the engine process gets.
@@ -60,12 +66,7 @@ impl Seal {
     /// Whether the name may be inherited.
     #[must_use]
     pub fn lets_pass(&self, name: &str) -> bool {
-        !NEVER.contains(&name)
-            && self.names.iter().any(|allowed| {
-                allowed
-                    .strip_suffix('*')
-                    .map_or(allowed == name, |family| name.starts_with(family))
-            })
+        !NEVER.contains(&name) && self.names.iter().any(|allowed| allowed == name)
     }
 
     /// The command gets the environment cleared and then only what passes, taken from `from`.
@@ -108,11 +109,19 @@ mod tests {
             "VK_ICD_FILENAMES",
             "LIBGL_DRIVERS_PATH",
             "MESA_LOADER_DRIVER_OVERRIDE",
-            "MESAX",
+            "VK_IMPLICIT_LAYER_PATH",
+            "VK_LOADER_LAYERS_ENABLE",
+            "VK_ADD_DRIVER_FILES",
+            "__EGL_VENDOR_LIBRARY_FILENAMES",
+            "__EGL_VENDOR_LIBRARY_DIRS",
+            "GBM_BACKENDS_PATH",
+            "VK_ANYTHING",
         ] {
             assert!(!seal.lets_pass(name), "{name}");
         }
         assert!(!Seal::of(&["LD_PRELOAD", "VK_LAYER_PATH", "X"]).lets_pass("VK_LAYER_PATH"));
+        // A pattern is no pattern: it is a name that no variable has.
+        assert!(!Seal::of(&["VK_*"]).lets_pass("VK_ANYTHING"));
     }
 
     #[test]

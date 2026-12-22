@@ -18,6 +18,7 @@ pub(crate) mod floor {
     pub(crate) const MESHES: usize = 10_000;
     pub(crate) const PRIMITIVES: usize = 50_000;
     pub(crate) const MATERIALS: usize = 10_000;
+    pub(crate) const TEXTURES: usize = 10_000;
     pub(crate) const PIXELS: u64 = 256 * 1024 * 1024;
 }
 
@@ -48,7 +49,9 @@ pub struct ModelLimits {
     pub primitives: usize,
     /// The most materials.
     pub materials: usize,
-    /// The most pixels over all pictures (width x height, read from the headers).
+    /// The most textures (a picture is unpacked again for every texture that names it).
+    pub textures: usize,
+    /// The most pixels over all TEXTURES (width x height of the picture each one names, read from the headers).
     pub pixels: u64,
     /// The glTF extensions the file may REQUIRE (a file that requires another one cannot be shown right: refused).
     pub extensions: Vec<String>,
@@ -66,6 +69,7 @@ impl Default for ModelLimits {
             meshes: 2_000,
             primitives: 10_000,
             materials: 2_000,
+            textures: 512,
             pixels: 64 * 1024 * 1024,
             extensions: [
                 "KHR_materials_unlit",
@@ -93,6 +97,7 @@ impl ModelLimits {
         self.meshes = self.meshes.min(floor::MESHES);
         self.primitives = self.primitives.min(floor::PRIMITIVES);
         self.materials = self.materials.min(floor::MATERIALS);
+        self.textures = self.textures.min(floor::TEXTURES);
         self.pixels = self.pixels.min(floor::PIXELS);
         self
     }
