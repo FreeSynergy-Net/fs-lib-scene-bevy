@@ -1,9 +1,14 @@
 //! Pattern: Null Object (per operating system) - may this process decode a model file it did not write?
 //!
-//! The glTF decoder is foreign code that parses files from the outside. Where the engine runs in the confined runner process
-//! (split mode, Linux) the decoder is held by the confinement; where it cannot (no split mode: Windows, macOS) an untrusted model
-//! is NOT parsed in the process of the person's program instead. The refusal is the typed `unsupported`, said out loud
-//! (A4 W2 / A1 22.12.2026). When a second OS difference appears here it goes behind the `OsBackend` trait, not into more `cfg`.
+//! The glTF decoder is foreign code that parses files from the outside. TODAY this is a stop-gap decided by the operating system,
+//! not by the real state: where split mode exists (Linux) the check passes, where it does not (Windows, macOS) an untrusted model
+//! is refused as the typed `unsupported`, so nothing is parsed in the process of the person's program there.
+//!
+//! NOT true yet, and said here so nobody reads it as a guarantee: on Linux a model shown by an engine that runs IN the program's
+//! process (bundled mode) is decoded unconfined too, because the runner has no model source yet. The card T1 (A1, before the first
+//! runner tag) replaces this file's decision by the actual state: the engine is built either as the confined runner (decode) or as
+//! the bundled engine (only shipped, trusted models, else refused), the same on every OS, which also removes the `cfg` pair. When a
+//! second OS difference appears it goes behind the `OsBackend` trait.
 
 use fs_interfaces::module::Refusal;
 
