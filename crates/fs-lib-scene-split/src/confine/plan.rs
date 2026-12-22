@@ -135,9 +135,16 @@ fn device_ok(path: &Path) -> bool {
 
 /// Whether the resolved `target` is a character device or a folder (the allow-listed `/dev/dri`); never a plain file, a block device
 /// or a socket.
+#[cfg(unix)]
 fn device_kind_ok(target: &Path) -> bool {
     use std::os::unix::fs::FileTypeExt;
     std::fs::metadata(target).is_ok_and(|meta| meta.file_type().is_char_device() || meta.is_dir())
+}
+
+/// Where the system has no device nodes of this kind (Windows) nothing is a device: closed.
+#[cfg(not(unix))]
+fn device_kind_ok(_target: &Path) -> bool {
+    false
 }
 
 /// Bytes in a gibibyte.
