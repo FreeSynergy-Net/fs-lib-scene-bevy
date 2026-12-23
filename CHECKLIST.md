@@ -11,7 +11,7 @@ Open items for this repo. Done = tick the line in the same commit that does the 
 - [ ] 21.12. Default camera orbits · Accepted: a camera node without a control setting stays with no control; verify when the tree is read
 - [ ] 21.12. Engine does not implement the scene stage · The engine does not yet implement the stage contract; add the dependency and the implementation
 - [ ] 21.12. Engine draws an empty world until the tree stage exists · The public engine draws an empty world with a fixed default camera; the test cube is test-only content; bounding framing waits for the tree
-- [ ] 21.12. Engine exception text unbounded · An engine exception text over the size limit is not cut to a fixed text
+- [x] 21.12. Engine exception text unbounded · An engine exception text over the size limit is not cut to a fixed text
 - [ ] 21.12. Engine way for the scene part · the scene part is an engine way registered later by the scene component; the starter must not refuse a plan that names it
 - [x] 22.12. Forbidden-name gate misses bare names · The gate matches only prefixed engine names; add the bare winit and egui names
 - [ ] 21.12. Later 3D steps and figure packages · steps S7 to S14 and the figure packages F0 to F7 come after the first picture; not in the current order
@@ -22,7 +22,7 @@ Open items for this repo. Done = tick the line in the same commit that does the 
 - [ ] 21.12. Runner hardening cards · Environment allow-list and inherited-handle check DONE 23.12. (local branch c8/runner-r1); left: limit error output, never call the remote on the UI thread, parent-process mutant test timeout, signal table overflow test, no network and a private filesystem view (Landlock or user namespace; Windows job object for handles and kill-on-parent-exit behind the OS trait)
 - [ ] 21.12. S2 repo for the Bevy adapter: pin Bevy 0.20.1, feature list, three gates (only this crate names bevy; no bevy_winit, ui or egui; contracts without toolkit words) (started)
 - [ ] 21.12. S3 review items: receiver only reads and seals; ticket document says what the importer checks; a hanging engine blocks the next open; winit and egui in the cargo-tree gate; pattern line in conformance tests
-- [ ] 21.12. Untested security checks in the split mode · Mutants survive for the peer process check, control-message truncation and the runtime folder privacy; add tests
+- [ ] 21.12. Untested security checks in the split mode · Runtime folder privacy DONE 23.12. (group and other bits one by one, a link; mutant on the mask killed); left: mutant tests for the peer process check (the wrong-user branch) and control-message truncation
 - [ ] 21.12. Upstream watch entry and catalog entry for the engine · Not done for the engine
 - [ ] 21.12. Waiting state set by host from a setting · blocked: no host; needs S8 and S7
 - [ ] 21.12. Windows picture tests need a graphics device · Unknown whether the Windows runner can run the picture and conformance tests at all

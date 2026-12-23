@@ -95,6 +95,37 @@ fn a_directory_others_can_enter_is_refused() {
 }
 
 #[test]
+fn a_directory_the_group_or_others_can_use_in_any_way_is_refused() {
+    let dir = private_dir("bits");
+    // Each of the six group and other bits alone is enough to refuse (a mask that forgets the group bits must fail here).
+    for mode in [0o710, 0o720, 0o740, 0o701, 0o702, 0o704] {
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(mode)).expect("mode");
+        let refused = accept_host(&dir.join("s"), Duration::from_millis(10));
+        assert_eq!(
+            refused.map(|_| ()).map_err(|e| e.kind()),
+            Err(std::io::ErrorKind::PermissionDenied),
+            "{mode:o}"
+        );
+    }
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).expect("mode");
+    std::fs::remove_dir(dir).expect("empty");
+}
+
+#[test]
+fn a_link_to_a_private_directory_is_not_a_private_directory() {
+    let real = private_dir("real");
+    let link = real.with_extension("link");
+    std::os::unix::fs::symlink(&real, &link).expect("a link");
+    let refused = accept_host(&link.join("s"), Duration::from_millis(10));
+    std::fs::remove_file(&link).expect("the link");
+    std::fs::remove_dir(real).expect("empty");
+    assert_eq!(
+        refused.map(|_| ()).map_err(|e| e.kind()),
+        Err(std::io::ErrorKind::PermissionDenied)
+    );
+}
+
+#[test]
 fn a_runner_without_an_absolute_path_or_that_ends_at_once_is_unavailable() {
     let dir = private_dir("start");
     for runner in ["true", "/bin/false"] {
