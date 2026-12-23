@@ -38,6 +38,7 @@ mod engine;
 mod host;
 #[cfg(target_os = "linux")]
 mod line;
+mod log_line;
 #[cfg(target_os = "linux")]
 mod private;
 #[cfg(not(target_os = "linux"))]
@@ -58,6 +59,7 @@ pub use confine::{Plan, Refused, Report, confine_engine};
 pub use engine::{accept_host, close_inherited, inherited_handles, serve};
 #[cfg(target_os = "linux")]
 pub use host::{Patience, Remote, Seal};
+pub use log_line::{LOG_LINE_BYTES, log_line};
 #[cfg(not(target_os = "linux"))]
 pub use unsupported::{Patience, Remote};
 pub use way::{PART, ProcessWay};

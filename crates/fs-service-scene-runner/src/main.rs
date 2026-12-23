@@ -48,7 +48,11 @@ fn main() -> std::process::ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {
-            eprintln!("fs-service-scene-runner: {why}");
+            // The text may come from the engine or a model: one bounded line, no control characters.
+            eprintln!(
+                "fs-service-scene-runner: {}",
+                fs_lib_scene_split::log_line(&why.to_string())
+            );
             ExitCode::FAILURE
         }
     }
