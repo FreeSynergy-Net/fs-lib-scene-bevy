@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use fs_interfaces::object::Keyed;
+use fs_kernel_interfaces::object::Keyed;
 use fs_lib_scene_split::{Plan, Remote, confine_engine};
 
 #[test]

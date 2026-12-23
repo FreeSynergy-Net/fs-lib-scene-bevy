@@ -10,7 +10,7 @@
 //! the bundled engine (only shipped, trusted models, else refused), the same on every OS, which also removes the `cfg` pair. When a
 //! second OS difference appears it goes behind the `OsBackend` trait.
 
-use fs_interfaces::module::Refusal;
+use fs_kernel_interfaces::module::Refusal;
 
 /// Whether this system may decode model files in this process.
 ///
@@ -36,7 +36,7 @@ pub(crate) fn may_decode_models() -> Result<(), Refusal> {
 
 #[cfg(all(test, not(target_os = "linux")))]
 mod tests {
-    use fs_interfaces::object::Keyed;
+    use fs_kernel_interfaces::object::Keyed;
 
     /// A4 W2/W3: where there is no confinement for the decoder a model is refused as `unsupported`, nothing is parsed.
     #[test]
