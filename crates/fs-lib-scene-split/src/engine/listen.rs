@@ -2,7 +2,7 @@
 
 use std::io;
 use std::os::fd::AsFd;
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -15,23 +15,6 @@ fn is_parent(peer: &UnixStream) -> bool {
     rustix::net::sockopt::socket_peercred(peer.as_fd()).is_ok_and(|cred| {
         cred.uid == rustix::process::geteuid() && Some(cred.pid) == rustix::process::getppid()
     })
-}
-
-/// A directory nobody but this user can enter.
-#[allow(clippy::verbose_bit_mask)] // permission bits read better as bits
-fn private(dir: &Path) -> io::Result<()> {
-    let meta = std::fs::symlink_metadata(dir)?;
-    if meta.is_dir()
-        && meta.uid() == rustix::process::geteuid().as_raw()
-        && meta.mode() & 0o077 == 0
-    {
-        Ok(())
-    } else {
-        Err(io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            "the socket's directory is not private to this user",
-        ))
-    }
 }
 
 /// Listen at `path` (mode 0600, in a private directory) until the parent process connects, at most `limit`. Anybody else who
@@ -47,7 +30,7 @@ pub fn accept_host(path: &Path, limit: Duration) -> io::Result<UnixStream> {
         .parent()
         .filter(|_| path.is_absolute())
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "not an absolute path"))?;
-    private(dir)?;
+    crate::private::require_private(dir)?;
     let listener = UnixListener::bind(path)?;
     // Inside the private directory nobody else can reach the socket before its mode is set.
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;

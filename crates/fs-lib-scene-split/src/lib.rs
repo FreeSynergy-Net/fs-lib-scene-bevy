@@ -38,6 +38,8 @@ mod engine;
 mod host;
 #[cfg(target_os = "linux")]
 mod line;
+#[cfg(target_os = "linux")]
+mod private;
 #[cfg(not(target_os = "linux"))]
 mod unsupported;
 mod way;
