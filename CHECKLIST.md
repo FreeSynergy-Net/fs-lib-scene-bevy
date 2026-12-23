@@ -2,7 +2,7 @@
 
 Open items for this repo. Done = tick the line in the same commit that does the work.
 
-- [ ] 21.12. A stuck engine blocks the next open forever · After a timeout, the next open waits unbounded behind a job that may never end; propose refusing at once while the engine is still busy
+- [x] 21.12. A stuck engine blocks the next open forever · After a timeout, the next open waits unbounded behind a job that may never end; propose refusing at once while the engine is still busy
 - [ ] 21.12. Bevy S2–S6 r2 branches blocked by a Windows GPU timeout test; rebase components first (started)
 - [ ] 21.12. Bevy scene switch to registry versions · Bevy slices S2 to S6 move from git revisions to version and registry once shm is in the registry; components scene block and input slices wait too; Windows gpu-timeout test blocks round r2
 - [ ] 21.12. Cargo.lock committed for a library · The repo commits its lock file, which conflicts with the library rule; the two rules need settling in workflow maintenance (decision needed)

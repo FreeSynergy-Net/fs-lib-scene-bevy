@@ -1,5 +1,7 @@
 //! Pattern: Active Object – one value lives on its own thread; callers send it jobs and may stop waiting.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -14,6 +16,17 @@ pub(crate) struct Mailbox<T> {
     thread: Option<JoinHandle<()>>,
     /// A job did not answer in time: the thread is not joined, it might never end.
     stuck: bool,
+    /// Jobs posted and not yet finished (a job that panics counts as finished).
+    pending: Arc<AtomicUsize>,
+}
+
+/// Counts a job as finished when it ends, also when it panics.
+struct Finished(Arc<AtomicUsize>);
+
+impl Drop for Finished {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 fn gone() -> FrameError {
@@ -43,13 +56,19 @@ impl<T: 'static> Mailbox<T> {
             jobs: Some(jobs),
             thread: Some(thread),
             stuck: false,
+            pending: Arc::new(AtomicUsize::new(0)),
         })
     }
 
     /// Send a job and do not wait. A job for an ended thread is dropped; the next `ask` reports the loss.
     pub(crate) fn post(&self, job: impl FnOnce(&mut T) + Send + 'static) {
         if let Some(jobs) = &self.jobs {
-            let _ = jobs.send(Box::new(job));
+            self.pending.fetch_add(1, Ordering::SeqCst);
+            let done = Finished(Arc::clone(&self.pending));
+            let _ = jobs.send(Box::new(move |value| {
+                let _done = done;
+                job(value);
+            }));
         }
     }
 
@@ -59,6 +78,10 @@ impl<T: 'static> Mailbox<T> {
         limit: Option<Duration>,
         job: impl FnOnce(&mut T) -> R + Send + 'static,
     ) -> Result<R, FrameError> {
+        if self.stuck && self.pending.load(Ordering::SeqCst) > 0 {
+            // The job that timed out still runs: a new one would wait behind it, with no limit at all if `limit` is `None`.
+            return Err(FrameError::Lost("the engine is still busy".into()));
+        }
         let (answer, answered) = mpsc::channel();
         self.post(move |value| {
             let _ = answer.send(job(value));
